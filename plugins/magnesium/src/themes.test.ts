@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { magnesiumDark, magnesiumLight } from './themes';
 
@@ -82,6 +83,13 @@ describe.each([magnesiumLight, magnesiumDark])('$name', theme => {
       }
     }
   );
+
+  it('bundles the first font of the text and of the headings', () => {
+    const css = readFileSync('src/fonts.css', 'utf8');
+    for (const fonts of [theme.fontFamily, theme.headingFontFamily]) {
+      expect(css).toContain(`font-family: ${fonts?.[0]};`);
+    }
+  });
 
   it('keeps the healthy state neutral, so that only problems are colored', () => {
     const spread = (hex: string) => {

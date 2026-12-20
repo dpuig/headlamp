@@ -5,8 +5,12 @@ are and what has failed, amber marks what needs attention, and healthy states st
 
 Choose **Magnesium Light** or **Magnesium Dark** in Settings → General.
 
-The status colors, and the link color of the dark theme, need a Headlamp version that supports
-`status` in `AppTheme`. Older versions show their own colors there.
+Both themes also change the layout: clusters are on the left, five sections are at the top, and tabs
+show the pages of the current section. Choose another theme to get the sidebar back.
+
+The layout, the heading font, the status colors and the link color of the dark theme need a Headlamp
+version that supports `layout`, `headingFontFamily` and `status` in `AppTheme`. Older versions keep
+their sidebar, and show their own colors and the text font there.
 
 ## Develop
 
@@ -21,5 +25,8 @@ that the theme's text colors reach a contrast of 4.5:1 (WCAG AA) on the backgrou
 
 ## Fonts
 
-The plugin includes IBM Plex Sans for Latin scripts, under the SIL Open Font License 1.1
-([LICENSE-IBM-Plex.txt](LICENSE-IBM-Plex.txt)). Other scripts use the system font.
+The plugin includes two fonts for Latin scripts, both under the SIL Open Font License 1.1. Other
+scripts use the system font.
+
+- IBM Plex Sans for text ([LICENSE-IBM-Plex.txt](LICENSE-IBM-Plex.txt))
+- Space Grotesk for headings ([LICENSE-Space-Grotesk.txt](LICENSE-Space-Grotesk.txt))

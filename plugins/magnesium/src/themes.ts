@@ -16,17 +16,21 @@
 
 import type { AppTheme } from '@kinvolk/headlamp-plugin/lib/lib/AppTheme';
 
-/** The published plugin SDK does not list `status` yet. Older Headlamp versions ignore it. */
+/** Fields that the published plugin SDK does not list yet. Older Headlamp versions ignore them. */
 type MagnesiumTheme = AppTheme & {
   status: { success: string; warning: string; error: string };
+  headingFontFamily: string[];
+  layout: 'sidebar' | 'sections';
 };
 
-// Shared by both themes: nearly square planes and one text family, with system fallbacks for
-// scripts that the bundled Latin files of IBM Plex Sans do not cover.
-const shared: Partial<AppTheme> = {
+// Shared by both themes: the sections layout, nearly square planes, and one font for text and one
+// for headings, with system fallbacks for scripts that the bundled Latin files do not cover.
+const shared: Pick<MagnesiumTheme, 'headingFontFamily' | 'layout'> & Partial<AppTheme> = {
+  layout: 'sections',
   radius: 2,
   buttonTextTransform: 'none',
   fontFamily: ["'IBM Plex Sans'", 'system-ui', 'sans-serif'],
+  headingFontFamily: ["'Space Grotesk'", "'IBM Plex Sans'", 'system-ui', 'sans-serif'],
 };
 
 // Orange marks where you are and what has failed; amber marks what needs attention. Healthy is neutral,
