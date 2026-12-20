@@ -1386,5 +1386,14 @@
   "Disable {{plugin}} and retry": "Disable {{plugin}} and retry",
   "Back to clusters": "Back to clusters",
   "Connecting to \"{{cluster}}\"": "Connecting to \"{{cluster}}\"",
-  "Preparing cluster…": "Preparing cluster…"
+  "Preparing cluster…": "Preparing cluster…",
+  "Sections": "Sections",
+  "Scaling": "Scaling",
+  "Scheduling": "Scheduling",
+  "System": "System",
+  "Config & Secrets": "Config & Secrets",
+  "Admission": "Admission",
+  "{{ count }} more_one": "{{ count }} more",
+  "{{ count }} more_other": "{{ count }} more",
+  "Kinds in {{ name }}": "Kinds in {{ name }}"
 }

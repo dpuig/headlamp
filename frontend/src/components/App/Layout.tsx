@@ -21,6 +21,7 @@ import Container from '@mui/material/Container';
 import CssBaseline from '@mui/material/CssBaseline';
 import Link from '@mui/material/Link';
 import { styled } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -46,6 +47,10 @@ import { ErrorPage, Loader } from '../common';
 import ActionsNotifier from '../common/ActionsNotifier';
 import AlertNotification from '../common/AlertNotification';
 import DetailsDrawer from '../common/Resource/DetailsDrawer';
+import { RAIL_DRAWER_BREAKPOINT } from '../SectionsLayout/breakpoints';
+import ClusterRail from '../SectionsLayout/ClusterRail';
+import SectionNav from '../SectionsLayout/SectionNav';
+import SectionTabs from '../SectionsLayout/SectionTabs';
 import Sidebar, { NavigationTabs } from '../Sidebar';
 import AllowedNamespacesSelectorGate from './AllowedNamespacesSelectorGate';
 import ClusterLayout from './ClusterLayout';
@@ -54,7 +59,12 @@ import { fetchClusterConfig } from './fetchClusterConfig';
 import ResourceShortcuts from './ResourceShortcuts';
 import RouteSwitcher from './RouteSwitcher';
 import ShortcutsSettings from './Settings/ShortcutsSettings';
-import { applyAdminTheme, applyBackendThemeConfig, useAppThemes } from './themeSlice';
+import {
+  applyAdminTheme,
+  applyBackendThemeConfig,
+  useAppThemes,
+  useCurrentAppTheme,
+} from './themeSlice';
 import TopBar from './TopBar';
 import { useClusterPreOpen } from './useClusterPreOpen';
 import VersionDialog from './VersionDialog';
@@ -143,6 +153,9 @@ export default function Layout({}: LayoutProps) {
   // theme is only the default.
   const adminTheme = useSetting<string>('theme');
   const appThemes = useAppThemes();
+  const isCompactSections = useMediaQuery(`(max-width:${RAIL_DRAWER_BREAKPOINT - 0.05}px)`);
+  const hasSections = useCurrentAppTheme().layout === 'sections';
+  const mainRef = useRef<HTMLElement>(null);
   const forceTheme = useTypedSelector(state => state.config.forceTheme);
   useEffect(() => {
     if (forceTheme) {
@@ -294,21 +307,109 @@ export default function Layout({}: LayoutProps) {
     }
   }
 
+  const page = (
+    <Box
+      sx={{
+        display: 'grid',
+        overflow: 'hidden',
+        flexGrow: 1,
+        position: 'relative',
+        gridTemplateRows: '1fr min-content',
+        gridTemplateColumns: 'min-content 1fr',
+      }}
+    >
+      {!hasSections && <Sidebar />}
+      <Main
+        ref={mainRef}
+        id="main"
+        tabIndex={hasSections ? -1 : undefined}
+        sx={{
+          overflow: 'auto',
+          position: 'relative',
+          minHeight: 0,
+          gridColumn: '2 / 3',
+          gridRow: '1 / 2',
+          ...(hasSections ? { '&:focus': { outline: 'none' } } : {}),
+        }}
+      >
+        <AlertNotification />
+        {clustersNotInURL.slice(0, MAXIMUM_NUM_ALERTS).map(clusterName => (
+          <ClusterNotFoundPopup key={clusterName} cluster={clusterName} />
+        ))}
+        <Box sx={{ height: '100%' }}>
+          <Div />
+          <Container {...containerProps} sx={{ height: '100%' }}>
+            {!hasSections && <NavigationTabs />}
+            {/* The key only derives from the URL, never from cluster
+                      configuration, so config arriving does not remount routes. */}
+            <AllowedNamespacesSelectorGate
+              key={JSON.stringify([pathname, [...clustersToResolve].sort()])}
+            >
+              <RouteSwitcher
+                requiresToken={() => {
+                  const clusterName = getCluster() || '';
+                  const cluster = clusters ? clusters[clusterName] : undefined;
+                  return cluster?.useToken === undefined || cluster?.useToken;
+                }}
+              />
+            </AllowedNamespacesSelectorGate>
+          </Container>
+        </Box>
+      </Main>
+      <ActivitiesRenderer />
+      <DetailsDrawer />
+    </Box>
+  );
+
+  const skipLinkBaseSx = {
+    border: 0,
+    clip: 'rect(0 0 0 0)',
+    height: '1px',
+    margin: -1,
+    overflow: 'hidden',
+    padding: 0,
+    position: 'absolute',
+    whiteSpace: 'nowrap',
+    width: '1px',
+  } as const;
+
   return (
     <>
       <Link
         href="#main"
-        sx={{
-          border: 0,
-          clip: 'rect(0 0 0 0)',
-          height: '1px',
-          margin: -1,
-          overflow: 'hidden',
-          padding: 0,
-          position: 'absolute',
-          whiteSpace: 'nowrap',
-          width: '1px',
-        }}
+        onClick={
+          hasSections
+            ? event => {
+                // Built pages carry <base href="./">, so a native #main jump navigates to /#main.
+                event.preventDefault();
+                mainRef.current?.focus();
+              }
+            : undefined
+        }
+        sx={
+          hasSections
+            ? theme => ({
+                ...skipLinkBaseSx,
+                '&:focus, &:focus-visible': {
+                  clip: 'auto',
+                  height: 'auto',
+                  width: 'auto',
+                  margin: 0,
+                  top: 8,
+                  left: 8,
+                  px: 1.5,
+                  py: 0.75,
+                  zIndex: theme.zIndex.modal + 1,
+                  backgroundColor: theme.palette.primary.main,
+                  color: theme.palette.primary.contrastText,
+                  textDecoration: 'none',
+                  borderRadius: '2px',
+                  outline: `2px solid ${theme.palette.link?.main ?? theme.palette.primary.main}`,
+                  outlineOffset: '2px',
+                },
+              })
+            : skipLinkBaseSx
+        }
       >
         {t('Skip to main content')}
       </Link>
@@ -318,57 +419,34 @@ export default function Layout({}: LayoutProps) {
       <CssBaseline enableColorScheme />
       <ActionsNotifier />
       <ClusterLayout panels={panels} clustersToResolve={clustersToResolve}>
-        <>
-          <TopBar />
-          <Box
-            sx={{
-              display: 'grid',
-              overflow: 'hidden',
-              flexGrow: 1,
-              position: 'relative',
-              gridTemplateRows: '1fr min-content',
-              gridTemplateColumns: 'min-content 1fr',
-            }}
-          >
-            <Sidebar />
-            <Main
-              id="main"
-              sx={{
-                overflow: 'auto',
-                position: 'relative',
-                minHeight: 0,
-                gridColumn: '2 / 3',
-                gridRow: '1 / 2',
-              }}
-            >
-              <AlertNotification />
-              {clustersNotInURL.slice(0, MAXIMUM_NUM_ALERTS).map(clusterName => (
-                <ClusterNotFoundPopup key={clusterName} cluster={clusterName} />
-              ))}
-              <Box sx={{ height: '100%' }}>
-                <Div />
-                <Container {...containerProps} sx={{ height: '100%' }}>
-                  <NavigationTabs />
-                  {/* The key only derives from the URL, never from cluster
-                      configuration, so config arriving does not remount routes. */}
-                  <AllowedNamespacesSelectorGate
-                    key={JSON.stringify([pathname, [...clustersToResolve].sort()])}
-                  >
-                    <RouteSwitcher
-                      requiresToken={() => {
-                        const clusterName = getCluster() || '';
-                        const cluster = clusters ? clusters[clusterName] : undefined;
-                        return cluster?.useToken === undefined || cluster?.useToken;
-                      }}
-                    />
-                  </AllowedNamespacesSelectorGate>
-                </Container>
-              </Box>
-            </Main>
-            <ActivitiesRenderer />
-            <DetailsDrawer />
+        {hasSections ? (
+          <Box sx={{ display: 'flex', flexGrow: 1, minHeight: 0 }}>
+            <ClusterRail />
+            <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
+              <TopBar sectionsLayout navigation={isCompactSections ? undefined : <SectionNav />} />
+              {isCompactSections && (
+                <Box
+                  sx={theme => ({
+                    px: 2,
+                    borderBottom: '1px solid',
+                    borderColor: 'divider',
+                    backgroundColor: theme.palette.navbar.background,
+                    flexShrink: 0,
+                  })}
+                >
+                  <SectionNav />
+                </Box>
+              )}
+              <SectionTabs />
+              {page}
+            </Box>
           </Box>
-        </>
+        ) : (
+          <>
+            <TopBar />
+            {page}
+          </>
+        )}
       </ClusterLayout>
     </>
   );

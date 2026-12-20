@@ -52,12 +52,18 @@ import { navigateToClusterSettings, SettingsButton } from '../App/Settings';
 import { ClusterTitle, useClusterTitleVisible } from '../cluster/Chooser';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { GlobalSearch } from '../globalSearch/GlobalSearch';
+import { RAIL_DRAWER_BREAKPOINT } from '../SectionsLayout/breakpoints';
 import HeadlampButton from '../Sidebar/HeadlampButton';
 import { setWhetherSidebarOpen } from '../Sidebar/sidebarSlice';
 import { AppLogo } from './AppLogo';
 import { handleLogoutPathUpdate } from './TopBar.utils';
 
-export interface TopBarProps {}
+export interface TopBarProps {
+  /** Shown at the start of the bar in place of the logo, except on small screens. */
+  navigation?: React.ReactNode;
+  /** Whether the app uses the sections layout (Search and Settings live in the left rail). */
+  sectionsLayout?: boolean;
+}
 
 export function useAppBarActionsProcessed() {
   const appBarActions = useTypedSelector(state => state.actionButtons.appBarActions);
@@ -101,7 +107,7 @@ function getUserDisplayName(
   return clusterName;
 }
 
-export default function TopBar({}: TopBarProps) {
+export default function TopBar({ navigation, sectionsLayout = false }: TopBarProps) {
   const dispatch = useDispatch();
   const isMedium = useMediaQuery('(max-width:960px)');
 
@@ -167,10 +173,13 @@ export default function TopBar({}: TopBarProps) {
   }, [isMedium, isSidebarOpenUserSelected, isSidebarOpen, dispatch]);
 
   if (hideAppBar) {
-    return null;
+    // Without the bar the app still needs its navigation.
+    return navigation ? <Box sx={{ px: 3 }}>{navigation}</Box> : null;
   }
   return (
     <PureTopBar
+      navigation={navigation}
+      sectionsLayout={sectionsLayout}
       appBarActions={appBarActions}
       appBarActionsProcessors={appBarActionsProcessors}
       logout={logoutCallback}
@@ -184,7 +193,7 @@ export default function TopBar({}: TopBarProps) {
   );
 }
 
-export interface PureTopBarProps {
+export interface PureTopBarProps extends TopBarProps {
   /** If the sidebar is fully expanded open or shrunk. */
   appBarActions: AppBarAction[];
   /** functions which filter the app bar action buttons */
@@ -298,10 +307,14 @@ export const PureTopBar = memo(
     isSidebarOpen,
     isSidebarOpenUserSelected,
     onToggleOpen,
+    navigation,
+    sectionsLayout = false,
   }: PureTopBarProps) => {
     const { t } = useTranslation();
     const theme = useTheme();
-    const isSmall = useMediaQuery(theme.breakpoints.down('sm'));
+    const isSmallDefault = useMediaQuery(theme.breakpoints.down('sm'));
+    const isCompactSections = useMediaQuery(`(max-width:${RAIL_DRAWER_BREAKPOINT - 0.05}px)`);
+    const isSmall = sectionsLayout ? isCompactSections : isSmallDefault;
     const dispatch = useDispatch();
     const history = useHistory();
 
@@ -503,20 +516,28 @@ export const PureTopBar = memo(
     const allAppBarActions: AppBarAction[] = [
       {
         id: DefaultAppBarAction.GLOBAL_SEARCH,
-        action: <GlobalSearch />,
+        // In the sections layout, Search lives in the left rail and opens across this bar on demand.
+        action: (
+          <GlobalSearch
+            compactBelow={sectionsLayout ? 'xl' : navigation ? 'lg' : undefined}
+            hiddenTrigger={sectionsLayout}
+          />
+        ),
       },
       {
         id: DefaultAppBarAction.CLUSTER,
-        action: (
-          <Box>
-            <ClusterTitle
-              cluster={cluster}
-              clusters={clusters}
-              selectedClusters={selectedClusters}
-              onClick={handleMobileMenuClose}
-            />
-          </Box>
-        ),
+        // Single-cluster switching lives in the left rail; keep the title only for multi-cluster views.
+        action:
+          !sectionsLayout || (selectedClusters && selectedClusters.length > 1) ? (
+            <Box>
+              <ClusterTitle
+                cluster={cluster}
+                clusters={clusters}
+                selectedClusters={selectedClusters}
+                onClick={handleMobileMenuClose}
+              />
+            </Box>
+          ) : null,
       },
       ...appBarActions,
       {
@@ -525,7 +546,8 @@ export const PureTopBar = memo(
       },
       {
         id: DefaultAppBarAction.SETTINGS,
-        action: <SettingsButton onClickExtra={handleMenuClose} />,
+        // In the sections layout, Settings lives in the left rail (and General Settings in the account menu).
+        action: sectionsLayout ? null : <SettingsButton onClickExtra={handleMenuClose} />,
       },
       {
         id: DefaultAppBarAction.USER,
@@ -570,6 +592,7 @@ export const PureTopBar = memo(
             boxShadow: 'none',
             borderBottom: '1px solid #eee',
             borderColor: theme.palette.divider,
+            ...(navigation ? { borderWidth: '0 0 1px' } : {}),
           })}
           elevation={1}
           component="nav"
@@ -578,10 +601,30 @@ export const PureTopBar = memo(
         >
           <Toolbar
             sx={{
-              [theme.breakpoints.down('sm')]: {
-                paddingLeft: 0,
-                paddingRight: 0,
-              },
+              ...(sectionsLayout && {
+                position: 'relative',
+                [`@media (min-width: ${RAIL_DRAWER_BREAKPOINT}px)`]: {
+                  minHeight: '56px',
+                  px: 3,
+                },
+                '@media (min-width: 1180px)': {
+                  minHeight: '72px',
+                  px: 4,
+                },
+              }),
+              ...(sectionsLayout
+                ? {
+                    [`@media (max-width: ${RAIL_DRAWER_BREAKPOINT - 0.05}px)`]: {
+                      paddingLeft: 0,
+                      paddingRight: 0,
+                    },
+                  }
+                : {
+                    [theme.breakpoints.down('sm')]: {
+                      paddingLeft: 0,
+                      paddingRight: 0,
+                    },
+                  }),
             }}
           >
             {isSmall ? (
@@ -604,7 +647,8 @@ export const PureTopBar = memo(
               </>
             ) : (
               <>
-                <AppLogo />
+                {navigation ?? <AppLogo />}
+                {sectionsLayout && <Box sx={{ flexGrow: 1 }} />}
                 <AppBarActions
                   appBarActions={processAppBarActions(allAppBarActions, appBarActionsProcessors)}
                 />

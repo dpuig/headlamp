@@ -71,7 +71,7 @@ export function useSidebarInfo() {
   };
 }
 
-function AddClusterButton() {
+export function AddClusterButton() {
   const history = useHistory();
   const { t } = useTranslation(['translation']);
   const { isOpen } = useSidebarInfo();

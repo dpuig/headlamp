@@ -164,6 +164,25 @@ describe('themes.ts', () => {
       expect(theme.palette.home.status.success).toBe('#107C10');
     });
 
+    it('should use the heading font for headings only', () => {
+      const theme = createMuiTheme({
+        name: 'Custom Theme',
+        fontFamily: ['Body', 'sans-serif'],
+        headingFontFamily: ['Heading', 'sans-serif'],
+      });
+
+      expect(theme.typography.h1.fontFamily).toBe('Heading, sans-serif');
+      expect(theme.typography.h5.fontFamily).toBe('Heading, sans-serif');
+      expect(theme.typography.body1.fontFamily).toBe('Body, sans-serif');
+    });
+
+    it('should use the body font for headings when the theme sets no heading font', () => {
+      const theme = createMuiTheme({ name: 'Custom Theme', fontFamily: ['Body', 'sans-serif'] });
+
+      expect(theme.typography.h1.fontFamily).toBe('Body, sans-serif');
+      expect(theme.typography.h5.fontFamily).toBe('Body, sans-serif');
+    });
+
     it('should use the default link color of each base', () => {
       const light = createMuiTheme({ base: 'light', name: 'Light Theme' });
       const dark = createMuiTheme({ base: 'dark', name: 'Dark Theme' });

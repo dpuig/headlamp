@@ -16,7 +16,7 @@
 
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -29,7 +29,12 @@ import reducers from '../../redux/reducers/reducers';
 import store from '../../redux/stores/store';
 import { uiSlice } from '../../redux/uiSlice';
 import { TestContext } from '../../test';
-import { applyAdminTheme, applyBackendThemeConfig } from './themeSlice';
+import {
+  applyAdminTheme,
+  applyBackendThemeConfig,
+  setPluginDefaultTheme,
+  themeSlice,
+} from './themeSlice';
 
 const { mockRouteMount } = vi.hoisted(() => ({ mockRouteMount: vi.fn() }));
 
@@ -85,11 +90,20 @@ vi.mock('../../settings/useAdminSettings', () => ({
 }));
 
 vi.mock('../Sidebar', () => ({
-  default: () => null,
+  default: () => <div data-testid="sidebar" />,
   NavigationTabs: () => null,
 }));
 
-vi.mock('./TopBar', () => ({ default: () => <div data-testid="topbar" /> }));
+vi.mock('../SectionsLayout/ClusterRail', () => ({
+  default: () => <div data-testid="rail" />,
+}));
+vi.mock('../SectionsLayout/SectionNav', () => ({ default: () => <div data-testid="sections" /> }));
+vi.mock('../SectionsLayout/SectionTabs', () => ({ default: () => <div data-testid="tabs" /> }));
+vi.mock('./TopBar', () => ({
+  default: ({ navigation }: { navigation?: React.ReactNode }) => (
+    <div data-testid="topbar">{navigation}</div>
+  ),
+}));
 vi.mock('./RouteSwitcher', async () => {
   const ReactModule = await vi.importActual<typeof import('react')>('react');
   return {
@@ -681,5 +695,65 @@ describe('Layout rendering, config merging, and theme handling', () => {
     expect(result.getByTestId('p-top')).toBeTruthy();
     expect(result.getByTestId('p-bottom')).toBeTruthy();
     expect(result.getByTestId('p-right')).toBeTruthy();
+  });
+});
+
+describe('Layout chosen by the theme', () => {
+  function createStore(layout?: 'sidebar' | 'sections') {
+    const customStore = configureStore({ reducer: reducers });
+    customStore.dispatch(pluginsLoaded());
+    customStore.dispatch(setConfig({ clusters: {} }));
+    customStore.dispatch(themeSlice.actions.addCustomAppTheme({ name: 'Custom', layout }));
+    customStore.dispatch(setPluginDefaultTheme('Custom'));
+    customStore.dispatch(applyBackendThemeConfig({}));
+    return customStore;
+  }
+
+  beforeEach(() => {
+    vi.mocked(isBackstage).mockReturnValue(false);
+    vi.mocked(request).mockResolvedValue({ clusters: [] });
+  });
+
+  it.each([undefined, 'sidebar'] as const)('shows the sidebar when it is %s', async layout => {
+    const { findByTestId, queryByTestId } = renderLayout(undefined, createStore(layout));
+
+    expect(await findByTestId('route-switcher')).toBeInTheDocument();
+    expect(queryByTestId('sidebar')).toBeInTheDocument();
+    expect(queryByTestId('rail')).not.toBeInTheDocument();
+    expect(queryByTestId('tabs')).not.toBeInTheDocument();
+  });
+
+  it('shows the rail and the sections when it is sections', async () => {
+    const { findByTestId, getByTestId, queryByTestId } = renderLayout(
+      undefined,
+      createStore('sections')
+    );
+
+    expect(await findByTestId('route-switcher')).toBeInTheDocument();
+    expect(getByTestId('rail')).toBeInTheDocument();
+    expect(getByTestId('topbar')).toContainElement(getByTestId('sections'));
+    expect(getByTestId('tabs')).toBeInTheDocument();
+    expect(queryByTestId('sidebar')).not.toBeInTheDocument();
+  });
+
+  it('focuses main without navigating when clicking the skip link in sections layout', async () => {
+    const { findByTestId, getByRole } = renderLayout('/c/prod/workloads', createStore('sections'));
+
+    expect(await findByTestId('route-switcher')).toBeInTheDocument();
+    const skipLink = getByRole('link', { name: 'Skip to main content' });
+    const main = document.getElementById('main');
+    expect(main).toHaveAttribute('tabindex', '-1');
+
+    const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+    fireEvent(skipLink, clickEvent);
+    expect(clickEvent.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(main);
+  });
+
+  it('leaves main without tabIndex in the default sidebar layout', async () => {
+    const { findByTestId } = renderLayout(undefined, createStore(undefined));
+
+    expect(await findByTestId('route-switcher')).toBeInTheDocument();
+    expect(document.getElementById('main')).not.toHaveAttribute('tabindex');
   });
 });
