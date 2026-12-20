@@ -48,5 +48,6 @@
 }
 
 body {
-  font-family: 'Overpass', sans-serif;
+  /* Set from the theme by ThemeProviderNexti18n. */
+  font-family: var(--headlamp-font-family, 'Overpass', sans-serif);
 }

@@ -113,6 +113,70 @@ describe('themes.ts', () => {
 
       expect(theme.palette.secondary.contrastText).toBe('#000');
     });
+
+    it('should keep the default status colors when the theme sets none', () => {
+      const light = createMuiTheme({ base: 'light', name: 'Light Theme' });
+      const dark = createMuiTheme({ base: 'dark', name: 'Dark Theme' });
+
+      expect(light.palette.success.main).toBe('#2e7d32');
+      expect(light.palette.success).toHaveProperty('800', '#2e7d32');
+      expect(light.palette.warning.main).toBe('rgb(196, 69, 0)');
+      expect(light.palette.error.main).toBe('#c62828');
+      expect(light.palette.home.status.success).toBe('#107C10');
+      expect(dark.palette.success.main).toBe('#e8f5e9');
+      expect(dark.palette.warning.main).toBe('rgb(255 181 104)');
+      expect(dark.palette.error).toHaveProperty('200', '#ef9a9a');
+      expect(dark.palette.home.status.error).toBe('#E37D80');
+    });
+
+    it.each(['light', 'dark'] as const)(
+      'should use status colors from AppTheme in a %s theme',
+      base => {
+        const theme = createMuiTheme({
+          base,
+          name: 'Custom Theme',
+          status: { success: '#1b7a43', warning: '#b35c00', error: '#c0262d' },
+        });
+
+        expect(theme.palette.success.main).toBe('#1b7a43');
+        expect(theme.palette.warning.main).toBe('#b35c00');
+        expect(theme.palette.error.main).toBe('#c0262d');
+        // The MUI shade scale belongs to the default colors only.
+        expect(theme.palette.success).not.toHaveProperty('800');
+        expect(theme.palette.error.dark).toBeDefined();
+        expect(theme.palette.home.status).toMatchObject({
+          success: '#1b7a43',
+          warning: '#b35c00',
+          error: '#c0262d',
+        });
+      }
+    );
+
+    it('should keep the default status color for a status the theme leaves out', () => {
+      const theme = createMuiTheme({
+        base: 'light',
+        name: 'Custom Theme',
+        status: { error: '#c0262d' },
+      });
+
+      expect(theme.palette.error.main).toBe('#c0262d');
+      expect(theme.palette.success.main).toBe('#2e7d32');
+      expect(theme.palette.home.status.success).toBe('#107C10');
+    });
+
+    it('should use the default link color of each base', () => {
+      const light = createMuiTheme({ base: 'light', name: 'Light Theme' });
+      const dark = createMuiTheme({ base: 'dark', name: 'Dark Theme' });
+
+      expect(light.components?.MuiLink?.styleOverrides?.root).toEqual({ color: '#0078D4' });
+      expect(dark.components?.MuiLink?.styleOverrides?.root).toEqual({ color: '#6CB6F2' });
+    });
+
+    it('should allow a link color override in a dark theme', () => {
+      const theme = createMuiTheme({ base: 'dark', name: 'Custom', link: { color: '#8ab4ff' } });
+
+      expect(theme.components?.MuiLink?.styleOverrides?.root).toEqual({ color: '#8ab4ff' });
+    });
   });
 
   describe('getThemeName', () => {

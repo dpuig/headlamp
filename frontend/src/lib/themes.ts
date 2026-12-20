@@ -196,6 +196,17 @@ export const useNavBarMode = () => {
 /**
  * Creates a Material UI theme from our own simple theme definition
  */
+/**
+ * Returns the palette entry for a status: the theme's own color when it sets
+ * one, or Headlamp's default otherwise.
+ *
+ * A theme's color comes without MUI's shade scale (50 to 900), so MUI derives
+ * its light, dark and contrast text, and consumers fall back to `main`.
+ */
+function statusColor<T extends object>(themeColor: string | undefined, defaultColor: T) {
+  return themeColor ? { main: themeColor } : defaultColor;
+}
+
 export function createMuiTheme(currentTheme: AppTheme) {
   const commonRules = {
     // @todo: Remove this once we have tested and fixed the theme for the new breakpoints.
@@ -233,16 +244,16 @@ export function createMuiTheme(currentTheme: AppTheme) {
             main: pink.A400,
             dark: pink.A700,
           },
-      success: {
+      success: statusColor(currentTheme.status?.success, {
         light: '#f8fff0',
         main: green['800'],
         ...green,
-      },
-      warning: {
+      }),
+      warning: statusColor(currentTheme.status?.warning, {
         main: 'rgb(196, 69, 0)', // orange
         light: orange['50'],
         ...orange,
-      },
+      }),
       squareButton: {
         background: '#f5f5f5',
       },
@@ -278,16 +289,16 @@ export function createMuiTheme(currentTheme: AppTheme) {
       },
       home: {
         status: {
-          error: red['800'],
-          success: '#107C10',
-          warning: orange['50'],
+          error: currentTheme.status?.error ?? red['800'],
+          success: currentTheme.status?.success ?? '#107C10',
+          warning: currentTheme.status?.warning ?? orange['50'],
           unknown: grey['800'],
         },
       },
-      error: {
+      error: statusColor(currentTheme.status?.error, {
         main: red['800'],
         light: red['50'],
-      },
+      }),
       resourceToolTip: {
         color: 'rgba(0, 0, 0, 0.87)',
       },
@@ -443,26 +454,26 @@ export function createMuiTheme(currentTheme: AppTheme) {
           fillColor: '#929191',
           labelColor: '#fff',
         },
-        success: {
+        success: statusColor(currentTheme.status?.success, {
           light: green['800'],
           main: green['50'],
           ...green,
-        },
-        warning: {
+        }),
+        warning: statusColor(currentTheme.status?.warning, {
           main: 'rgb(255 181 104)', // orange
           light: 'rgba(255, 152, 0, 0.15)',
           ...orange,
-        },
-        error: {
+        }),
+        error: statusColor(currentTheme.status?.error, {
           main: red['800'],
           light: red['300'],
           ...red,
-        },
+        }),
         home: {
           status: {
-            error: '#E37D80',
-            success: '#54B054',
-            warning: '#FEEE66',
+            error: currentTheme.status?.error ?? '#E37D80',
+            success: currentTheme.status?.success ?? '#54B054',
+            warning: currentTheme.status?.warning ?? '#FEEE66',
             unknown: '#D6D6D6',
           },
         },
@@ -528,7 +539,7 @@ export function createMuiTheme(currentTheme: AppTheme) {
         MuiLink: {
           styleOverrides: {
             root: {
-              color: '#6CB6F2',
+              color: currentTheme.link?.color ?? '#6CB6F2',
             },
           },
           defaultProps: {

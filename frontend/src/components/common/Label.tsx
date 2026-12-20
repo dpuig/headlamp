@@ -96,6 +96,9 @@ export const StatusLabel = forwardRef<HTMLSpanElement, StatusLabelProps>((props,
 
   const isLight = theme.palette.mode === 'light';
   const base = statuses.includes(status) ? theme.palette[status] : grey;
+  // A theme's own status color has no shade scale, only `main` and what MUI
+  // derives from it.
+  const hasShades = base[800] !== undefined;
   const baseColor = base[800] ?? base.main;
 
   let params: any = {};
@@ -107,7 +110,7 @@ export const StatusLabel = forwardRef<HTMLSpanElement, StatusLabelProps>((props,
     };
   } else if (isLight) {
     const bg = baseColor;
-    const fg = status === 'warning' ? '#000000ff' : theme.palette.getContrastText(bg);
+    const fg = status === 'warning' && hasShades ? '#000000ff' : theme.palette.getContrastText(bg);
 
     params = {
       backgroundColor: bg,
@@ -117,8 +120,8 @@ export const StatusLabel = forwardRef<HTMLSpanElement, StatusLabelProps>((props,
   } else {
     params = {
       backgroundColor: alpha(baseColor, 0.2),
-      color: base[200],
-      borderColor: alpha(base[400], 0.5),
+      color: base[200] ?? base.main,
+      borderColor: alpha(base[400] ?? base.main, 0.5),
     };
   }
 

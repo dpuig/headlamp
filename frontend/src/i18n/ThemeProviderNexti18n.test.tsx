@@ -90,4 +90,17 @@ describe('ThemeProviderNexti18n', () => {
     unmount();
     expect(mockI18n.off).toHaveBeenCalledWith('languageChanged', languageChanged);
   });
+
+  it("exposes the theme's font family to plain elements", () => {
+    render(
+      <ThemeProviderNexti18n theme={createTheme({ typography: { fontFamily: 'Plex, serif' } })}>
+        <div>content</div>
+      </ThemeProviderNexti18n>
+    );
+
+    const styles = Array.from(document.head.querySelectorAll('style'))
+      .map(style => style.textContent)
+      .join('\n');
+    expect(styles).toMatch(/:root\s*\{[^}]*--headlamp-font-family:\s*Plex,\s*serif/);
+  });
 });
