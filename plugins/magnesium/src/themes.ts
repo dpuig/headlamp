@@ -16,6 +16,11 @@
 
 import type { AppTheme } from '@kinvolk/headlamp-plugin/lib/lib/AppTheme';
 
+/** The published plugin SDK does not list `status` yet. Older Headlamp versions ignore it. */
+type MagnesiumTheme = AppTheme & {
+  status: { success: string; warning: string; error: string };
+};
+
 // Shared by both themes: nearly square planes and one text family, with system fallbacks for
 // scripts that the bundled Latin files of IBM Plex Sans do not cover.
 const shared: Partial<AppTheme> = {
@@ -24,8 +29,9 @@ const shared: Partial<AppTheme> = {
   fontFamily: ["'IBM Plex Sans'", 'system-ui', 'sans-serif'],
 };
 
-// Orange marks only where you are. Everything else stays neutral, so that status colors stand out.
-export const magnesiumLight: AppTheme = {
+// Orange marks where you are and what has failed; amber marks what needs attention. Healthy is neutral,
+// like the rest, so that problems are what stands out.
+export const magnesiumLight: MagnesiumTheme = {
   ...shared,
   name: 'Magnesium Light',
   base: 'light',
@@ -34,6 +40,7 @@ export const magnesiumLight: AppTheme = {
   secondaryContrastText: '#111214',
   text: { primary: '#111214' },
   link: { color: '#1D5DEA' },
+  status: { success: '#55575C', warning: '#955C02', error: '#BA3F0C' },
   background: { default: '#F4F4F2', surface: '#FFFFFF', muted: '#EAEAE6' },
   sidebar: {
     background: '#F4F4F2',
@@ -46,7 +53,7 @@ export const magnesiumLight: AppTheme = {
   terminal: { background: '#EAEAE6', foreground: '#111214', cursor: '#BA3F0C' },
 };
 
-export const magnesiumDark: AppTheme = {
+export const magnesiumDark: MagnesiumTheme = {
   ...shared,
   name: 'Magnesium Dark',
   base: 'dark',
@@ -55,6 +62,8 @@ export const magnesiumDark: AppTheme = {
   secondaryContrastText: '#F4F5F7',
   text: { primary: '#F4F5F7' },
   link: { color: '#4DA3FF' },
+  // Lighter than the orange of the sidebar: status labels put this text on a tint of itself.
+  status: { success: '#9CA1AC', warning: '#E59A1A', error: '#FF6F3C' },
   background: { default: '#0A0B0D', surface: '#131519', muted: '#1A1D23' },
   sidebar: {
     background: '#0A0B0D',

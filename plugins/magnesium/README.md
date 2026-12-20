@@ -1,9 +1,12 @@
 # Magnesium
 
-A light and a dark theme for Headlamp. Surfaces are neutral and nearly square, and orange marks only
-where you are, so that status colors stand out.
+A light and a dark theme for Headlamp. Surfaces are neutral and nearly square. Orange marks where you
+are and what has failed, amber marks what needs attention, and healthy states stay neutral.
 
 Choose **Magnesium Light** or **Magnesium Dark** in Settings → General.
+
+The status colors, and the link color of the dark theme, need a Headlamp version that supports
+`status` in `AppTheme`. Older versions show their own colors there.
 
 ## Develop
 

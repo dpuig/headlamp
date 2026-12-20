@@ -31,6 +31,18 @@ function contrast(a: string, b: string) {
   return (high + 0.05) / (low + 0.05);
 }
 
+/** The color seen when `color` covers `plane` with the given opacity. */
+function blend(color: string, plane: string, opacity: number) {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return (
+    '#' +
+    [1, 3, 5]
+      .map(i => Math.round(channel(color, i) * opacity + channel(plane, i) * (1 - opacity)))
+      .map(c => c.toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
 describe.each([magnesiumLight, magnesiumDark])('$name', theme => {
   const { background, sidebar, navbar, terminal } = theme;
   const planes = [background?.default, background?.surface, background?.muted];
@@ -51,5 +63,33 @@ describe.each([magnesiumLight, magnesiumDark])('$name', theme => {
       // A missing color gives NaN, which fails the comparison.
       expect(contrast(color ?? '', plane ?? '')).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it.each(['success', 'warning', 'error'] as const)(
+    'gives %s text and labels a contrast of at least 4.5:1',
+    status => {
+      const color = theme.status[status];
+      for (const plane of planes) {
+        expect(contrast(color, plane ?? '')).toBeGreaterThanOrEqual(4.5);
+        if (theme.base === 'dark') {
+          // Headlamp's dark status labels: the color as text on a 20% tint of itself.
+          expect(contrast(color, blend(color, plane ?? '', 0.2))).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      if (theme.base === 'light') {
+        // Headlamp's light status labels: white text on the solid color.
+        expect(contrast('#FFFFFF', color)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  );
+
+  it('keeps the healthy state neutral, so that only problems are colored', () => {
+    const spread = (hex: string) => {
+      const channels = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+      return Math.max(...channels) - Math.min(...channels);
+    };
+    expect(spread(theme.status.success)).toBeLessThan(24);
+    expect(spread(theme.status.warning)).toBeGreaterThan(100);
+    expect(spread(theme.status.error)).toBeGreaterThan(100);
   });
 });
