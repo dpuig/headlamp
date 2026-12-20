@@ -25,6 +25,11 @@ describe('shouldRetryKubeRequest', () => {
     expect(shouldRetryKubeRequest(2, new ApiError('Forbidden', { status: 403 }))).toBe(false);
   });
 
+  it('does not retry requests for missing resources', () => {
+    expect(shouldRetryKubeRequest(0, new ApiError('Not Found', { status: 404 }))).toBe(false);
+    expect(shouldRetryKubeRequest(2, new ApiError('Not Found', { status: 404 }))).toBe(false);
+  });
+
   it('keeps the default retry limit for other errors', () => {
     expect(shouldRetryKubeRequest(0, new ApiError('Unavailable', { status: 503 }))).toBe(true);
     expect(shouldRetryKubeRequest(2, new Error('Network error'))).toBe(true);

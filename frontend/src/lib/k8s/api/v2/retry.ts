@@ -18,8 +18,12 @@ import { ApiError } from './ApiError';
 
 const MAX_RETRIES = 3;
 
+// Retrying cannot change these answers. A 404 is what clusters return for optional
+// resource types that are not installed, and views such as the Map wait for every list.
+const PERMANENT_STATUSES = [401, 403, 404];
+
 export function shouldRetryKubeRequest(failureCount: number, error: unknown) {
-  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+  if (error instanceof ApiError && PERMANENT_STATUSES.includes(error.status ?? 0)) {
     return false;
   }
 
