@@ -19,10 +19,10 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
-import { useTheme } from '@mui/material/styles';
+import { Breakpoint, useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { formatShortcutKey, useShortcut, useShortcutKey } from '../../lib/useShortcut';
 import { Delayed } from './Delayed';
@@ -32,30 +32,81 @@ const LazySearchContent = lazy(async () => {
 });
 
 const SEARCH_MAX_WIDTH = 500;
+const OPEN_GLOBAL_SEARCH_EVENT = 'headlamp:open-global-search';
+
+/** Opens the mounted global search bar from another control, such as the cluster rail. */
+export function openGlobalSearch(trigger?: HTMLElement | null) {
+  const returnFocusTo =
+    trigger !== undefined
+      ? trigger
+      : document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+  window.dispatchEvent(new CustomEvent(OPEN_GLOBAL_SEARCH_EVENT, { detail: { returnFocusTo } }));
+}
 
 /**
  * The `GlobalSearch` component provides a search functionality
  * It can be rendered as either an icon button or a text field based on the `isIconButton` prop.
  *
  * @param props.isIconButton - Determines if the search should be displayed as an icon button or a text field.
+ * @param props.compactBelow - The screen size under which the search is a button that opens over the whole bar.
+ * @param props.hiddenTrigger - Hides the resting button/input when another control triggers search via `openGlobalSearch()`.
  */
-export function GlobalSearch({ isIconButton }: { isIconButton?: boolean }) {
+export function GlobalSearch({
+  isIconButton,
+  compactBelow = 'md',
+  hiddenTrigger = false,
+}: {
+  isIconButton?: boolean;
+  compactBelow?: Breakpoint;
+  hiddenTrigger?: boolean;
+}) {
   const theme = useTheme();
-  const smallBreakpoint = useMediaQuery(theme.breakpoints.down('md'));
+  const smallBreakpoint = useMediaQuery(theme.breakpoints.down(compactBelow));
   const { t } = useTranslation();
   const [focused, setFocused] = useState(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const wasFocusedRef = useRef(false);
 
   const blur = () => {
     setFocused(false);
     setPlaceholderValue('');
   };
 
+  useEffect(() => {
+    if (wasFocusedRef.current && !focused) {
+      const target = returnFocusRef.current;
+      returnFocusRef.current = null;
+      if (
+        target &&
+        target.isConnected &&
+        (!document.activeElement || document.activeElement === document.body)
+      ) {
+        target.focus();
+      }
+    }
+    wasFocusedRef.current = focused;
+  }, [focused]);
+
   const searchShortcutKey = useShortcutKey('GLOBAL_SEARCH');
 
   useShortcut('GLOBAL_SEARCH', e => {
     e.stopPropagation();
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setFocused(true);
   });
+
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const custom = event as CustomEvent<{ returnFocusTo?: HTMLElement | null }>;
+      returnFocusRef.current = custom.detail?.returnFocusTo ?? null;
+      setFocused(true);
+    };
+    window.addEventListener(OPEN_GLOBAL_SEARCH_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_GLOBAL_SEARCH_EVENT, onOpen);
+  }, []);
 
   // If search is not focused, display this placeholder
   const [placeholderValue, setPlaceholderValue] = useState('');
@@ -172,8 +223,23 @@ export function GlobalSearch({ isIconButton }: { isIconButton?: boolean }) {
     />
   );
 
+  if (hiddenTrigger && !focused) {
+    return null;
+  }
+
   return (
     <Box
+      onKeyDown={
+        focused
+          ? event => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                blur();
+              }
+            }
+          : undefined
+      }
       sx={{
         display: 'flex',
         alignItems: 'center',
@@ -198,7 +264,7 @@ export function GlobalSearch({ isIconButton }: { isIconButton?: boolean }) {
             }
           : {}),
 
-        ...(smallBreakpoint && focused
+        ...((smallBreakpoint || hiddenTrigger) && focused
           ? {
               // display container that covers the whole top bar
               flexGrow: 1,
@@ -208,7 +274,7 @@ export function GlobalSearch({ isIconButton }: { isIconButton?: boolean }) {
               left: 0,
               right: 0,
               background: theme.palette.navbar.background,
-              zIndex: 1,
+              zIndex: 10,
             }
           : {}),
       }}

@@ -1,0 +1,301 @@
+<body>
+  <div>
+    <div
+      class="MuiBox-root css-1fat0eg"
+    >
+      <nav
+        aria-label="Navigation"
+        class="MuiBox-root css-3s9q5p"
+      >
+        <div
+          class="MuiBox-root css-14e2n6n"
+        >
+          <div
+            class="MuiBox-root css-19midj6"
+          />
+        </div>
+        <h2
+          class="MuiTypography-root MuiTypography-body1 css-p5a9uu-MuiTypography-root"
+        >
+          Clusters
+        </h2>
+        <ul
+          class="MuiBox-root css-vg8pps"
+        >
+          <li>
+            <a
+              aria-current="true"
+              class="css-5nt7ft"
+              href="/c/prod-eu/"
+              title="prod-eu"
+            >
+              prod-eu
+            </a>
+          </li>
+          <li>
+            <a
+              class="css-7q2yok"
+              href="/c/staging/"
+              title="staging"
+            >
+              staging
+            </a>
+          </li>
+        </ul>
+        <div
+          class="MuiBox-root css-1xmhnlz"
+        >
+          <a
+            class="css-7eeerg"
+            href="/"
+          >
+            All clusters
+          </a>
+          <button
+            class="MuiBox-root css-1d8a8t3"
+            type="button"
+          >
+            <span>
+              Search
+            </span>
+            <kbd
+              aria-hidden="true"
+              class="MuiBox-root css-367f58"
+            >
+              /
+            </kbd>
+          </button>
+          <a
+            class="css-7eeerg"
+            href="/settings/cluster?c=prod-eu"
+          >
+            Settings
+          </a>
+          <div
+            class="MuiBox-root css-vrnkxm"
+          >
+            <button
+              class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textSecondary MuiButton-sizeLarge MuiButton-textSizeLarge MuiButton-colorSecondary MuiButton-disableElevation MuiButton-root MuiButton-text MuiButton-textSecondary MuiButton-sizeLarge MuiButton-textSizeLarge MuiButton-colorSecondary MuiButton-disableElevation css-1n3iyy9-MuiButtonBase-root-MuiButton-root"
+              tabindex="0"
+              type="button"
+            >
+              <span
+                class="MuiButton-icon MuiButton-startIcon MuiButton-iconSizeLarge css-htszrh-MuiButton-startIcon"
+              />
+              Create
+              <span
+                class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+              />
+            </button>
+          </div>
+          <div
+            class="MuiBox-root css-1ua8tk2"
+          >
+            <div
+              class="MuiBox-root css-1fnnijj"
+            >
+              <div
+                class="MuiBox-root css-yncjbp"
+              >
+                <button
+                  class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary MuiButton-disableElevation MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeSmall MuiButton-textSizeSmall MuiButton-colorPrimary MuiButton-disableElevation css-751h87-MuiButtonBase-root-MuiButton-root"
+                  tabindex="0"
+                  type="button"
+                >
+                  <div
+                    class="MuiBox-root css-70qvj9"
+                  >
+                    <div
+                      class="MuiBox-root css-0"
+                    />
+                    <div
+                      class="MuiBox-root css-0"
+                    >
+                      v1.2.3
+                    </div>
+                  </div>
+                  <span
+                    class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                  />
+                </button>
+              </div>
+            </div>
+            <button
+              aria-label="Switch to dark mode"
+              class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-lr7sro-MuiButtonBase-root-MuiIconButton-root"
+              data-mui-internal-clone-element="true"
+              tabindex="0"
+              type="button"
+            >
+              <span
+                class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+              />
+            </button>
+          </div>
+        </div>
+      </nav>
+      <div
+        class="MuiBox-root css-15ync0s"
+      >
+        <div
+          class="MuiBox-root css-t0051x"
+        >
+          <nav
+            aria-label="Sections"
+            class="MuiBox-root css-31l7gp"
+          >
+            <ul
+              class="MuiBox-root css-1nemcqy"
+            >
+              <li>
+                <a
+                  class="css-myehd8"
+                  href="/"
+                >
+                  Overview
+                </a>
+              </li>
+              <li>
+                <a
+                  class="css-myehd8"
+                  href="/"
+                >
+                  Map
+                </a>
+              </li>
+              <li>
+                <a
+                  class="css-myehd8"
+                  href="/"
+                >
+                  Workloads
+                </a>
+              </li>
+              <li>
+                <a
+                  class="css-myehd8"
+                  href="/"
+                >
+                  Network
+                </a>
+              </li>
+              <li>
+                <a
+                  aria-current="true"
+                  class="css-19ffs1n"
+                  href="/"
+                >
+                  System
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+        <nav
+          aria-label="System"
+          class="MuiBox-root css-1wzgo2a"
+        >
+          <ul
+            class="MuiBox-root css-dve847"
+          >
+            <li>
+              <a
+                class="css-38cdlg"
+                href="/"
+              >
+                Nodes
+              </a>
+            </li>
+            <li>
+              <a
+                class="css-38cdlg"
+                href="/"
+              >
+                Config & Secrets
+              </a>
+            </li>
+            <li>
+              <a
+                aria-current="true"
+                class="css-hvmobi"
+                href="/"
+              >
+                Storage
+              </a>
+            </li>
+            <li>
+              <a
+                class="css-38cdlg"
+                href="/"
+              >
+                Access
+              </a>
+            </li>
+            <li>
+              <a
+                class="css-38cdlg"
+                href="/"
+              >
+                Limits
+              </a>
+            </li>
+            <li>
+              <a
+                class="css-38cdlg"
+                href="/"
+              >
+                Admission
+              </a>
+            </li>
+            <li>
+              <a
+                class="css-38cdlg"
+                href="/"
+              >
+                Custom Resources
+              </a>
+            </li>
+          </ul>
+          <ul
+            aria-label="Kinds in Storage"
+            class="MuiBox-root css-15do8u8"
+          >
+            <li>
+              <a
+                class="css-ws80cf"
+                href="/"
+              >
+                Persistent Volume Claims
+              </a>
+            </li>
+            <li>
+              <a
+                class="css-ws80cf"
+                href="/"
+              >
+                Persistent Volumes
+              </a>
+            </li>
+            <li>
+              <a
+                aria-current="page"
+                class="css-pqjdp"
+                href="/"
+              >
+                Storage Classes
+              </a>
+            </li>
+            <li>
+              <a
+                class="css-ws80cf"
+                href="/"
+              >
+                Volume Attributes Classes
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+</body>

@@ -48,6 +48,21 @@ export function getFullURLOnRoute(
   }
 }
 
+/** Returns where a sidebar entry leads: its own URL, or else the page with its name. */
+export function getSidebarItemURL(
+  item: Pick<SidebarItemProps, 'name' | 'url' | 'useClusterURL' | 'isCR' | 'subList'>,
+  clusters: string[] = []
+): string {
+  const { name, url, useClusterURL, isCR, subList = [] } = item;
+  if (!url) {
+    return getFullURLOnRoute(name, isCR, subList) || '';
+  }
+  if (useClusterURL && clusters.length && !url.startsWith('http')) {
+    return generateClusterPath(getClusterPrefixedPath(url), formatClusterPathParam(clusters));
+  }
+  return url;
+}
+
 /**
  * Adds onto SidebarEntryProps for the display of the sidebars.
  */
@@ -73,7 +88,7 @@ const SidebarItemBase = memo((props: SidebarItemProps & { clusters?: string[] })
     label,
     name,
     subtitle,
-    url = null,
+    url,
     search,
     useClusterURL = false,
     subList = [],
@@ -174,23 +189,11 @@ const SidebarItemBase = memo((props: SidebarItemProps & { clusters?: string[] })
     );
   }
 
-  let fullURL = url;
-  if (fullURL && useClusterURL && clusters.length && !fullURL.startsWith('http')) {
-    fullURL = generateClusterPath(
-      getClusterPrefixedPath(url),
-      clusters.length ? formatClusterPathParam(clusters) : ''
-    );
-  }
-
-  if (!fullURL) {
-    fullURL = getFullURLOnRoute(name, isCR, subList);
-  }
-
   return (
     <React.Fragment>
       <ListItemLink
         selected={isSelected}
-        pathname={fullURL || ''}
+        pathname={getSidebarItemURL({ name, url, useClusterURL, isCR, subList }, clusters)}
         primary={fullWidth ? label : ''}
         icon={icon}
         name={label}

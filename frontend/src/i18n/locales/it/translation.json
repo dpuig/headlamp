@@ -1398,5 +1398,15 @@
   "Disable {{plugin}} and retry": "",
   "Back to clusters": "",
   "Connecting to \"{{cluster}}\"": "",
-  "Preparing cluster…": ""
+  "Preparing cluster…": "",
+  "Sections": "",
+  "Scaling": "",
+  "Scheduling": "",
+  "System": "",
+  "Config & Secrets": "",
+  "Admission": "",
+  "{{ count }} more_one": "",
+  "{{ count }} more_many": "",
+  "{{ count }} more_other": "",
+  "Kinds in {{ name }}": ""
 }

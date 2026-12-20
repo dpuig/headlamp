@@ -208,6 +208,9 @@ function statusColor<T extends object>(themeColor: string | undefined, defaultCo
 }
 
 export function createMuiTheme(currentTheme: AppTheme) {
+  const headingFont = currentTheme.headingFontFamily && {
+    fontFamily: currentTheme.headingFontFamily.join(', '),
+  };
   const commonRules = {
     // @todo: Remove this once we have tested and fixed the theme for the new breakpoints.
     breakpoints: {
@@ -347,9 +350,17 @@ export function createMuiTheme(currentTheme: AppTheme) {
     typography: {
       fontFamily: currentTheme.fontFamily?.join(', ') ?? ['Overpass', 'sans-serif'].join(', '),
       h1: {
+        ...headingFont,
         fontWeight: 700,
         fontSize: '1.87rem',
       },
+      ...(currentTheme.headingFontFamily && {
+        h2: headingFont,
+        h3: headingFont,
+        h4: headingFont,
+        h5: headingFont,
+        h6: headingFont,
+      }),
       button: {
         textTransform: currentTheme.buttonTextTransform ?? 'uppercase',
       },

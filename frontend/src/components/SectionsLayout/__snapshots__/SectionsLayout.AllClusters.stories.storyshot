@@ -1,0 +1,138 @@
+<body>
+  <div>
+    <div
+      class="MuiBox-root css-1fat0eg"
+    >
+      <nav
+        aria-label="Navigation"
+        class="MuiBox-root css-3s9q5p"
+      >
+        <div
+          class="MuiBox-root css-14e2n6n"
+        >
+          <div
+            class="MuiBox-root css-19midj6"
+          />
+        </div>
+        <h2
+          class="MuiTypography-root MuiTypography-body1 css-p5a9uu-MuiTypography-root"
+        >
+          Clusters
+        </h2>
+        <ul
+          class="MuiBox-root css-vg8pps"
+        >
+          <li>
+            <a
+              class="css-7q2yok"
+              href="/c/prod-eu/"
+              title="prod-eu"
+            >
+              prod-eu
+            </a>
+          </li>
+          <li>
+            <a
+              class="css-7q2yok"
+              href="/c/staging/"
+              title="staging"
+            >
+              staging
+            </a>
+          </li>
+        </ul>
+        <div
+          class="MuiBox-root css-1xmhnlz"
+        >
+          <a
+            aria-current="page"
+            class="css-4j8x5y"
+            href="/"
+          >
+            All clusters
+          </a>
+          <button
+            class="MuiBox-root css-1d8a8t3"
+            type="button"
+          >
+            <span>
+              Search
+            </span>
+            <kbd
+              aria-hidden="true"
+              class="MuiBox-root css-367f58"
+            >
+              /
+            </kbd>
+          </button>
+          <a
+            class="css-7eeerg"
+            href="/settings/general"
+          >
+            Settings
+          </a>
+          <div
+            class="MuiBox-root css-1ua8tk2"
+          >
+            <div
+              class="MuiBox-root css-1fnnijj"
+            />
+            <button
+              aria-label="Switch to dark mode"
+              class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-lr7sro-MuiButtonBase-root-MuiIconButton-root"
+              data-mui-internal-clone-element="true"
+              tabindex="0"
+              type="button"
+            >
+              <span
+                class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+              />
+            </button>
+          </div>
+        </div>
+      </nav>
+      <div
+        class="MuiBox-root css-15ync0s"
+      >
+        <div
+          class="MuiBox-root css-t0051x"
+        >
+          <nav
+            aria-label="Sections"
+            class="MuiBox-root css-31l7gp"
+          >
+            <ul
+              class="MuiBox-root css-1nemcqy"
+            >
+              <li>
+                <a
+                  aria-current="page"
+                  class="css-19ffs1n"
+                  href="/"
+                >
+                  Home
+                </a>
+              </li>
+              <li>
+                <a
+                  class="css-myehd8"
+                  href="/notifications"
+                >
+                  Notifications
+                </a>
+              </li>
+              <li>
+                <a
+                  class="css-myehd8"
+                  href="/settings/general"
+                >
+                  Settings
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>

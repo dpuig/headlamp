@@ -135,4 +135,14 @@ export interface AppTheme {
   buttonTextTransform?: 'uppercase' | 'none';
   /** Font family of the app */
   fontFamily?: string[];
+  /** Font family of headings. Falls back to `fontFamily`. */
+  headingFontFamily?: string[];
+  /**
+   * How the app is laid out.
+   *
+   * - `sidebar`, the default: a top bar, and a sidebar with every page.
+   * - `sections`: the clusters on the left, a few sections at the top, and tabs for the pages of the
+   *   current section.
+   */
+  layout?: 'sidebar' | 'sections';
 }
