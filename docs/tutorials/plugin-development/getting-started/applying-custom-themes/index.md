@@ -142,6 +142,11 @@ interface AppTheme {
   link?: {
     color?: string;              // hyperlink colour (defaults to primary if unset)
   };
+  status?: {
+    success?: string;            // healthy states: status labels, charts, cluster list
+    warning?: string;            // states that need attention
+    error?: string;              // failed states
+  };
 
   background?: {
     default?: string;            // main page background
@@ -464,6 +469,11 @@ registerAppTheme({
 
   text: { primary: '#hex' },
   link: { color: '#hex' },
+  status: {
+    success: '#hex',         // status labels, charts and cluster list
+    warning: '#hex',
+    error: '#hex',
+  },
 
   background: {
     default: '#hex',         // page background

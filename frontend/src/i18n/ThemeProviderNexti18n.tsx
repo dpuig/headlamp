@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import GlobalStyles from '@mui/material/GlobalStyles';
 import {
   arSA,
   deDE,
@@ -177,7 +178,17 @@ const ThemeProviderNexti18n: React.FunctionComponent<ThemeProviderNexti18nProps>
 
   return (
     <StyledEngineProvider injectFirst>
-      <ThemeProvider theme={theme}>{!!isI18nReady ? props.children : null}</ThemeProvider>
+      <ThemeProvider theme={theme}>
+        {/*
+         * MUI styles are injected first, so index.css would win over a font
+         * set on body here. It reads this variable instead, which lets plain
+         * elements follow the theme's font too.
+         */}
+        <GlobalStyles
+          styles={{ ':root': { '--headlamp-font-family': theme.typography.fontFamily } }}
+        />
+        {!!isI18nReady ? props.children : null}
+      </ThemeProvider>
     </StyledEngineProvider>
   );
 };

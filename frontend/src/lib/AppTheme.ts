@@ -35,6 +35,19 @@ export interface AppTheme {
     /** Link text color */
     color?: string;
   };
+  /**
+   * Colors of the success, warning and error states, used by status labels,
+   * charts and the cluster list. Each one left out keeps Headlamp's color.
+   *
+   * In a light theme a status label fills with the color and picks black or
+   * white text for it; in a dark theme the color is the label's text, so it
+   * should keep a 4.5:1 contrast ratio against the background.
+   */
+  status?: {
+    success?: string;
+    warning?: string;
+    error?: string;
+  };
   background?: {
     /** Background color of the page */
     default?: string;

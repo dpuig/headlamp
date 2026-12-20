@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
+import { ThemeProvider } from '@mui/material/styles';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { createMuiTheme } from '../../lib/themes';
 import { timeAgo } from '../../lib/util';
 import { TestContext } from '../../test';
-import { DateLabel } from './Label';
+import { DateLabel, StatusLabel } from './Label';
 
 vi.mock('../../lib/util', async importOriginal => {
   const actual = await importOriginal<typeof import('../../lib/util')>();
@@ -51,5 +53,38 @@ describe('DateLabel', () => {
     expect(screen.getByText(`time ago for ${secondDate}`)).toBeInTheDocument();
     expect(screen.queryByText(`time ago for ${firstDate}`)).not.toBeInTheDocument();
     expect(timeAgo).toHaveBeenLastCalledWith(secondDate, { format: 'brief' });
+  });
+});
+
+describe('StatusLabel', () => {
+  it('uses a status color set by the theme in a light theme', () => {
+    const theme = createMuiTheme({ base: 'light', name: 'Custom', status: { warning: '#7a3e00' } });
+
+    render(
+      <ThemeProvider theme={theme}>
+        <StatusLabel status="warning">Pending</StatusLabel>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByText('Pending')).toHaveStyle({
+      backgroundColor: '#7a3e00',
+      color: '#fff',
+    });
+  });
+
+  it('uses a status color set by the theme in a dark theme', () => {
+    const theme = createMuiTheme({ base: 'dark', name: 'Custom', status: { success: '#5fd38d' } });
+
+    render(
+      <ThemeProvider theme={theme}>
+        <StatusLabel status="success">Running</StatusLabel>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByText('Running')).toHaveStyle({
+      backgroundColor: 'rgba(95, 211, 141, 0.2)',
+      color: '#5fd38d',
+      borderColor: 'rgba(95, 211, 141, 0.5)',
+    });
   });
 });
