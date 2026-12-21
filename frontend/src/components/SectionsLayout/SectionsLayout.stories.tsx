@@ -26,14 +26,16 @@ import { DefaultSidebars, setSidebarSelected } from '../Sidebar/sidebarSlice';
 import ClusterRail from './ClusterRail';
 import SectionNav from './SectionNav';
 import SectionTabs from './SectionTabs';
+import { type TabStatusMap, TabStatusProvider } from './TabStatus';
 
 interface FrameProps {
   /** Name of the sidebar entry of the current page. */
   item: string;
   sidebar: DefaultSidebars;
+  tabStatus?: TabStatusMap;
 }
 
-function Frame({ item, sidebar }: FrameProps) {
+function Frame({ item, sidebar, tabStatus }: FrameProps) {
   const store = useMemo(() => {
     const store = configureStore({ reducer: reducers });
     const cluster = (name: string) => ({ name, auth_type: '', meta_data: {} });
@@ -57,7 +59,13 @@ function Frame({ item, sidebar }: FrameProps) {
           <Box sx={{ px: 3 }}>
             <SectionNav />
           </Box>
-          <SectionTabs />
+          {tabStatus ? (
+            <TabStatusProvider initialStatus={tabStatus}>
+              <SectionTabs />
+            </TabStatusProvider>
+          ) : (
+            <SectionTabs />
+          )}
         </Box>
       </Box>
     </TestContext>
@@ -93,3 +101,17 @@ PartWithSeveralKinds.args = { item: 'storageClasses', sidebar: DefaultSidebars.I
 
 export const AllClusters = Template.bind({});
 AllClusters.args = { item: 'home', sidebar: DefaultSidebars.HOME };
+
+export const WorkloadsWithCounts = Template.bind({});
+WorkloadsWithCounts.args = {
+  item: 'workloads',
+  sidebar: DefaultSidebars.IN_CLUSTER,
+  tabStatus: {
+    workloads: { total: 12, failed: 2, degraded: 1 },
+    Pods: { total: 24, failed: 2 },
+    Deployments: { total: 6, failed: 1, degraded: 1 },
+    StatefulSets: { total: 2, degraded: 1 },
+    DaemonSets: { unavailable: true },
+    Jobs: { total: 4 },
+  },
+};
