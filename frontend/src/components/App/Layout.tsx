@@ -51,6 +51,7 @@ import { RAIL_DRAWER_BREAKPOINT } from '../SectionsLayout/breakpoints';
 import ClusterRail from '../SectionsLayout/ClusterRail';
 import SectionNav from '../SectionsLayout/SectionNav';
 import SectionTabs from '../SectionsLayout/SectionTabs';
+import { TabStatusProvider } from '../SectionsLayout/TabStatus';
 import Sidebar, { NavigationTabs } from '../Sidebar';
 import AllowedNamespacesSelectorGate from './AllowedNamespacesSelectorGate';
 import ClusterLayout from './ClusterLayout';
@@ -437,8 +438,10 @@ export default function Layout({}: LayoutProps) {
                   <SectionNav />
                 </Box>
               )}
-              <SectionTabs />
-              {page}
+              <TabStatusProvider>
+                <SectionTabs />
+                {page}
+              </TabStatusProvider>
             </Box>
           </Box>
         ) : (

@@ -28,12 +28,14 @@ import ReplicaSet from '../../lib/k8s/replicaSet';
 import StatefulSet from '../../lib/k8s/statefulSet';
 import type { Workload, WorkloadClass } from '../../lib/k8s/Workload';
 import { getReadyReplicas, getTotalReplicas } from '../../lib/util';
+import { useCurrentAppTheme } from '../App/themeSlice';
 import Link from '../common/Link';
 import { PageGrid } from '../common/Resource';
 import { hasCompleteListSnapshot } from '../common/Resource/hasListSnapshot';
 import ResourceListView from '../common/Resource/ResourceListView';
 import { SectionBox } from '../common/SectionBox';
 import { WorkloadCircleChart } from './Charts';
+import WorkloadList from './WorkloadList';
 
 interface WorkloadDict {
   [key: string]: Workload[];
@@ -117,6 +119,7 @@ export default function Overview() {
   );
 
   const { t } = useTranslation('glossary');
+  const isSections = useCurrentAppTheme().layout === 'sections';
 
   function getPods(item: Workload) {
     return `${getReadyReplicas(item)}/${getTotalReplicas(item)}`;
@@ -194,6 +197,74 @@ export default function Overview() {
     [JobSet.className]: item => (item as JobSet).getHealth(),
     [LeaderWorkerSet.className]: item => (item as LeaderWorkerSet).getHealth(),
   };
+
+  const workloadSources = useMemo(
+    () => [
+      { kind: Pod.className, tabName: 'Pods', label: workloadLabel[Pod.className], list: podsList },
+      {
+        kind: Deployment.className,
+        tabName: 'Deployments',
+        label: workloadLabel[Deployment.className],
+        list: deploymentsList,
+      },
+      {
+        kind: StatefulSet.className,
+        tabName: 'StatefulSets',
+        label: workloadLabel[StatefulSet.className],
+        list: statefulSetsList,
+      },
+      {
+        kind: DaemonSet.className,
+        tabName: 'DaemonSets',
+        label: workloadLabel[DaemonSet.className],
+        list: daemonSetsList,
+      },
+      {
+        kind: ReplicaSet.className,
+        tabName: 'ReplicaSets',
+        label: workloadLabel[ReplicaSet.className],
+        list: replicaSetsList,
+      },
+      { kind: Job.className, tabName: 'Jobs', label: workloadLabel[Job.className], list: jobsList },
+      {
+        kind: CronJob.className,
+        tabName: 'CronJobs',
+        label: workloadLabel[CronJob.className],
+        list: cronJobsList,
+      },
+      {
+        kind: JobSet.className,
+        tabName: 'JobSets',
+        label: workloadLabel[JobSet.className],
+        list: jobSetsList,
+        optional: true,
+      },
+      {
+        kind: LeaderWorkerSet.className,
+        tabName: 'LeaderWorkerSets',
+        label: workloadLabel[LeaderWorkerSet.className],
+        list: leaderWorkerSetsList,
+        optional: true,
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- workloadLabel tracks t
+    [
+      t,
+      podsList,
+      deploymentsList,
+      statefulSetsList,
+      daemonSetsList,
+      replicaSetsList,
+      jobsList,
+      cronJobsList,
+      jobSetsList,
+      leaderWorkerSetsList,
+    ]
+  );
+
+  if (isSections) {
+    return <WorkloadList sources={workloadSources} />;
+  }
 
   return (
     <PageGrid>

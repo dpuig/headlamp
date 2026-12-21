@@ -40,6 +40,7 @@ import { useSidebarItems } from '../Sidebar/useSidebarItems';
 import ClusterRail from './ClusterRail';
 import SectionNav from './SectionNav';
 import SectionTabs from './SectionTabs';
+import { type TabStatusMap, TabStatusProvider } from './TabStatus';
 
 // The whole app has to load first, because of a circular import.
 // eslint-disable-next-line no-unused-vars
@@ -146,6 +147,41 @@ describe('section navigation', () => {
   it('shows nothing on a page without navigation, such as the login page', () => {
     const { container } = renderNavigation(menu, null, null);
     expect(container.querySelector('nav')).toBeNull();
+  });
+
+  it('renders tab counts, failing/partial marks, and unavailable locks with accessible names', () => {
+    vi.mocked(useSidebarItems).mockReturnValue([
+      entry('workloads', {
+        subList: [entry('Pods'), entry('Deployments'), entry('DaemonSets')],
+      }),
+    ]);
+    const store = configureStore({ reducer: reducers });
+    store.dispatch(setSidebarSelected({ item: 'workloads', sidebar: DefaultSidebars.IN_CLUSTER }));
+    const initialStatus: TabStatusMap = {
+      workloads: { total: 10, failed: 2 },
+      Deployments: { total: 4, degraded: 1 },
+      DaemonSets: { unavailable: true },
+    };
+    render(
+      <TestContext store={store}>
+        <ThemeProvider theme={createMuiTheme({ name: 'Test', layout: 'sections' })}>
+          <TabStatusProvider initialStatus={initialStatus}>
+            <SectionTabs />
+          </TabStatusProvider>
+        </ThemeProvider>
+      </TestContext>
+    );
+
+    const tabs = screen.getByRole('navigation', { name: 'Workloads' });
+    expect(within(tabs).getByRole('link', { name: 'All, 10, 2 failing' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(
+      within(tabs).getByRole('link', { name: 'Deployments, 4, 1 partial' })
+    ).toBeInTheDocument();
+    expect(within(tabs).getByRole('link', { name: 'DaemonSets, unavailable' })).toBeInTheDocument();
+    expect(within(tabs).getByRole('link', { name: 'Pods' })).toBeInTheDocument();
   });
 });
 

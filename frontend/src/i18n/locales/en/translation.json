@@ -1395,5 +1395,21 @@
   "Admission": "Admission",
   "{{ count }} more_one": "{{ count }} more",
   "{{ count }} more_other": "{{ count }} more",
-  "Kinds in {{ name }}": "Kinds in {{ name }}"
+  "Kinds in {{ name }}": "Kinds in {{ name }}",
+  "Partial": "Partial",
+  "Starting": "Starting",
+  "Updating": "Updating",
+  "Ending": "Ending",
+  "unavailable": "unavailable",
+  "{{ count }} workloads_one": "{{ count }} workload",
+  "{{ count }} workloads_other": "{{ count }} workloads",
+  "{{ count }} failing_one": "{{ count }} failing",
+  "{{ count }} failing_other": "{{ count }} failing",
+  "{{ count }} partial_one": "{{ count }} partial",
+  "{{ count }} partial_other": "{{ count }} partial",
+  "{{ count }} starting_one": "{{ count }} starting",
+  "{{ count }} starting_other": "{{ count }} starting",
+  "Owned ReplicaSets & Jobs hidden": "Owned ReplicaSets & Jobs hidden",
+  "Could not read {{ kinds }} ({{ reason }}). Table results are incomplete.": "Could not read {{ kinds }} ({{ reason }}). Table results are incomplete.",
+  "Reasons can be missing because Pods could not be read.": "Reasons can be missing because Pods could not be read."
 }

@@ -19,12 +19,14 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
+import { visuallyHidden } from '@mui/utils';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHistory } from 'react-router-dom';
 import { NavLink, useItemLink } from './NavLink';
 import { currentMark, SECTION_COMPACT_BREAKPOINT } from './SectionNav';
 import type { SectionItem } from './sections';
+import { type TabStatusEntry, useTabStatus } from './TabStatus';
 import { useSections } from './useSections';
 
 /** A part can hold hundreds of custom resource kinds. The rest goes in a menu. */
@@ -82,6 +84,116 @@ function MoreKinds({ items }: { items: SectionItem[] }) {
   );
 }
 
+function formatTabStatusSrText(
+  label: string,
+  status: TabStatusEntry,
+  t: (key: string, opts?: Record<string, unknown>) => string
+): string | null {
+  if (status.unavailable) {
+    return `${label}, ${t('translation|unavailable')}`;
+  }
+  if (status.total === undefined) {
+    return null;
+  }
+  const parts = [label, String(status.total)];
+  if ((status.failed ?? 0) > 0) {
+    parts.push(t('translation|{{ count }} failing', { count: status.failed }));
+  } else if ((status.degraded ?? 0) > 0) {
+    parts.push(t('translation|{{ count }} partial', { count: status.degraded }));
+  }
+  return parts.join(', ');
+}
+
+function TabStatusBadge({ status }: { status?: TabStatusEntry }) {
+  if (!status || (!status.unavailable && status.total === undefined)) {
+    return null;
+  }
+
+  if (status.unavailable) {
+    return (
+      <Box
+        component="span"
+        sx={theme => ({
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 0.25,
+          ml: 0.75,
+          color: theme.palette.warning.main,
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          lineHeight: 1,
+        })}
+      >
+        <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="3" y="7" width="10" height="7" rx="1" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+        <span>—</span>
+      </Box>
+    );
+  }
+
+  const failed = status.failed ?? 0;
+  const degraded = status.degraded ?? 0;
+
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.5,
+        ml: 0.75,
+        fontSize: '0.75rem',
+        fontVariantNumeric: 'tabular-nums',
+        lineHeight: 1,
+      }}
+    >
+      <Box
+        component="span"
+        sx={theme => ({ color: theme.palette.navbar.searchHint, fontWeight: 400 })}
+      >
+        {status.total}
+      </Box>
+      {failed > 0 && (
+        <Box
+          component="span"
+          sx={theme => ({
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 0.25,
+            color: theme.palette.error.main,
+            fontWeight: 600,
+          })}
+        >
+          <svg width="8" height="8" viewBox="0 0 8 8">
+            <polygon points="4,0.5 7.5,4 4,7.5 0.5,4" fill="currentColor" />
+          </svg>
+          <span>{failed}</span>
+        </Box>
+      )}
+      {failed === 0 && degraded > 0 && (
+        <Box
+          component="span"
+          sx={theme => ({
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 0.25,
+            color: theme.palette.warning.main,
+            fontWeight: 600,
+          })}
+        >
+          <svg width="8" height="8" viewBox="0 0 8 8">
+            <circle cx="4" cy="4" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.1" />
+            <path d="M4 0.8 A3.2 3.2 0 0 0 4 7.2 Z" fill="currentColor" />
+          </svg>
+          <span>{degraded}</span>
+        </Box>
+      )}
+    </Box>
+  );
+}
+
 /** The parts of the current section and, when the current part holds several kinds, those kinds. */
 export default function SectionTabs() {
   const { t } = useTranslation();
@@ -89,6 +201,7 @@ export default function SectionTabs() {
     selected: { section, part, item: selectedItem },
   } = useSections();
   const getLink = useItemLink();
+  const tabStatus = useTabStatus();
 
   if (!section || (section.parts.length < 2 && (part?.items.length ?? 0) < 2)) {
     return null;
@@ -131,6 +244,8 @@ export default function SectionTabs() {
         >
           {section.parts.map(it => {
             const isCurrent = it === part;
+            const status = it.items.length === 1 ? tabStatus[it.items[0].name] : undefined;
+            const srLabel = status ? formatTabStatusSrText(it.label, status, t) : null;
             return (
               <li key={it.name}>
                 <NavLink
@@ -138,7 +253,8 @@ export default function SectionTabs() {
                   current={isCurrent && (it.items[0] === selectedItem ? 'page' : true)}
                   sx={theme => ({
                     position: 'relative',
-                    display: 'block',
+                    display: srLabel ? 'inline-flex' : 'block',
+                    alignItems: srLabel ? 'center' : undefined,
                     py: 1.25,
                     outlineOffset: '-2px !important',
                     fontSize: '0.875rem',
@@ -146,7 +262,23 @@ export default function SectionTabs() {
                     '&::after': isCurrent ? currentMark(theme) : undefined,
                   })}
                 >
-                  {it.label}
+                  {srLabel ? (
+                    <>
+                      <Box
+                        component="span"
+                        aria-hidden="true"
+                        sx={{ display: 'inline-flex', alignItems: 'center' }}
+                      >
+                        {it.label}
+                        <TabStatusBadge status={status} />
+                      </Box>
+                      <Box component="span" sx={visuallyHidden}>
+                        {srLabel}
+                      </Box>
+                    </>
+                  ) : (
+                    it.label
+                  )}
                 </NavLink>
               </li>
             );
@@ -171,6 +303,8 @@ export default function SectionTabs() {
         >
           {visibleKinds.map(item => {
             const isSelected = item === selectedItem;
+            const status = tabStatus[item.name];
+            const srLabel = status ? formatTabStatusSrText(item.label, status, t) : null;
             return (
               <li key={item.name}>
                 <NavLink
@@ -178,7 +312,8 @@ export default function SectionTabs() {
                   current={isSelected ? 'page' : false}
                   sx={theme => ({
                     position: 'relative',
-                    display: 'block',
+                    display: srLabel ? 'inline-flex' : 'block',
+                    alignItems: srLabel ? 'center' : undefined,
                     py: 1,
                     outlineOffset: '-2px !important',
                     fontSize: '0.8125rem',
@@ -191,7 +326,23 @@ export default function SectionTabs() {
                       : undefined,
                   })}
                 >
-                  {item.label}
+                  {srLabel ? (
+                    <>
+                      <Box
+                        component="span"
+                        aria-hidden="true"
+                        sx={{ display: 'inline-flex', alignItems: 'center' }}
+                      >
+                        {item.label}
+                        <TabStatusBadge status={status} />
+                      </Box>
+                      <Box component="span" sx={visuallyHidden}>
+                        {srLabel}
+                      </Box>
+                    </>
+                  ) : (
+                    item.label
+                  )}
                 </NavLink>
               </li>
             );
