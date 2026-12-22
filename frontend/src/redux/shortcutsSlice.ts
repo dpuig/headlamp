@@ -50,6 +50,8 @@ export interface ShortcutConfig {
 // t('Navigate to the Pods list')
 // t('Go to Deployments')
 // t('Navigate to the Deployments list')
+// t('Focus Workload Inspector')
+// t('Move focus between the workloads list and inspector')
 export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
   GLOBAL_SEARCH: {
     id: 'GLOBAL_SEARCH',
@@ -97,6 +99,14 @@ export const DEFAULT_SHORTCUTS: Record<string, ShortcutConfig> = {
     descriptionKey: 'Navigate to the Deployments list',
     key: 'alt+shift+d',
     defaultKey: 'alt+shift+d',
+    category: 'navigation',
+  },
+  WORKLOAD_INSPECTOR_FOCUS: {
+    id: 'WORKLOAD_INSPECTOR_FOCUS',
+    labelKey: 'Focus Workload Inspector',
+    descriptionKey: 'Move focus between the workloads list and inspector',
+    key: 'i,f6',
+    defaultKey: 'i,f6',
     category: 'navigation',
   },
 };

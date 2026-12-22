@@ -16,12 +16,14 @@
 
 import { Icon } from '@iconify/react';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import InputLabel from '@mui/material/InputLabel';
 import ListItemText from '@mui/material/ListItemText';
 import MenuItem from '@mui/material/MenuItem';
+import Popover from '@mui/material/Popover';
 import Select from '@mui/material/Select';
 import { styled } from '@mui/material/styles';
 import Switch from '@mui/material/Switch';
@@ -59,6 +61,10 @@ import { ALL_SEVERITIES, filterLogsBySeverity, LogSeverity } from './logSeverity
 
 export interface WorkloadLogsProps {
   item: KubeObject;
+  /** Optional pod name to pre-select once pods are fetched instead of "All Pods". */
+  initialPodName?: string;
+  /** Compact control layout for narrow inspector panels (at most 3 rows). */
+  compact?: boolean;
 }
 
 interface LogsButtonProps {
@@ -116,10 +122,12 @@ const PaddedFormControlLabel = styled(FormControlLabel)(({ theme }) => ({
 /**
  * Workload log controls and output for embedding outside the Activity view.
  */
-export function WorkloadLogs({ item }: WorkloadLogsProps) {
+export function WorkloadLogs({ item, initialPodName, compact }: WorkloadLogsProps) {
   const [pods, setPods] = useState<Pod[]>([]);
   const [selectedPodIndex, setSelectedPodIndex] = useState<number | 'all'>('all');
   const [selectedContainer, setSelectedContainer] = useState('');
+  const [optionsAnchorEl, setOptionsAnchorEl] = useState<HTMLElement | null>(null);
+  const dispatchHeadlampEvent = useEventCallback();
 
   const [logs, setLogs] = useState<{ logs: string[]; lastLineShown: number }>({
     logs: [],
@@ -257,14 +265,23 @@ export function WorkloadLogs({ item }: WorkloadLogsProps) {
   }
 
   // Handler for initial logs button click
-  async function onMount() {
+  async function onMount(isCancelled: () => boolean) {
     if (isLoggableWorkload(item)) {
       try {
         const fetchedPods = await getRelatedPods();
+        if (isCancelled()) return;
         if (fetchedPods.length > 0) {
+          const initialIndex = initialPodName
+            ? fetchedPods.findIndex(pod => pod.getName() === initialPodName)
+            : -1;
           setPods(fetchedPods);
-          setSelectedPodIndex('all');
-          setSelectedContainer(fetchedPods[0].spec.containers[0].name);
+          if (initialIndex >= 0) {
+            setSelectedPodIndex(initialIndex);
+            setSelectedContainer(podContainerNames(fetchedPods[initialIndex])[0] ?? '');
+          } else {
+            setSelectedPodIndex('all');
+            setSelectedContainer(podContainerNames(fetchedPods[0])[0] ?? '');
+          }
         } else {
           enqueueSnackbar(t('translation|No pods found for this workload'), {
             variant: 'warning',
@@ -272,6 +289,7 @@ export function WorkloadLogs({ item }: WorkloadLogsProps) {
           });
         }
       } catch (error) {
+        if (isCancelled()) return;
         console.error('Error fetching pods:', error);
         enqueueSnackbar(
           t('translation|Failed to fetch pods: {{error}}', {
@@ -287,7 +305,11 @@ export function WorkloadLogs({ item }: WorkloadLogsProps) {
   }
 
   useEffect(() => {
-    onMount();
+    let cancelled = false;
+    onMount(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -541,189 +563,465 @@ export function WorkloadLogs({ item }: WorkloadLogsProps) {
     };
   }, [allPodLogs, selectedPodIndex, processAllLogs]);
 
-  const topActions = [
-    <Box
-      key="container-controls"
-      sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', width: '100%' }}
-    >
-      {/* Pod selection dropdown */}
-      <FormControl sx={{ minWidth: 200 }}>
-        <InputLabel id={`${selectLabelId}-pod-label`}>{t('translation|Select Pod')}</InputLabel>
-        <Select
-          labelId={`${selectLabelId}-pod-label`}
-          id={`${selectLabelId}-pod`}
-          value={selectedPodIndex}
-          onChange={event => {
-            const podIndex = event.target.value as number | 'all';
-            setSelectedPodIndex(podIndex);
-            if (podIndex !== 'all') {
-              const podContainers = podContainerNames(pods[podIndex]);
-              if (podContainers.length > 0 && !podContainers.includes(selectedContainer)) {
-                setSelectedContainer(podContainers[0]);
+  const topActions = compact
+    ? [
+        <Box
+          key="compact-container-controls"
+          sx={{ display: 'flex', flexDirection: 'column', gap: 1, width: '100%', minWidth: 0 }}
+        >
+          {/* Row 1: Pod selector */}
+          <FormControl size="small" fullWidth>
+            <InputLabel id={`${selectLabelId}-pod-label`}>{t('translation|Select Pod')}</InputLabel>
+            <Select
+              labelId={`${selectLabelId}-pod-label`}
+              id={`${selectLabelId}-pod`}
+              value={selectedPodIndex}
+              onChange={event => {
+                const podIndex = event.target.value as number | 'all';
+                setSelectedPodIndex(podIndex);
+                if (podIndex !== 'all') {
+                  const podContainers = podContainerNames(pods[podIndex]);
+                  if (podContainers.length > 0 && !podContainers.includes(selectedContainer)) {
+                    setSelectedContainer(podContainers[0]);
+                  }
+                }
+                clearLogs();
+              }}
+              label={t('translation|Select Pod')}
+              sx={{ borderRadius: '2px', fontSize: '0.8125rem' }}
+            >
+              <MenuItem value="all">{t('translation|All Pods')}</MenuItem>
+              {pods.map((pod, index) => (
+                <MenuItem key={pod.getName()} value={index}>
+                  {pod.getName()}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {/* Row 2: Container + Severity */}
+          <Box sx={{ display: 'flex', gap: 1, minWidth: 0 }}>
+            <FormControl size="small" sx={{ flex: 1, minWidth: 0 }}>
+              <InputLabel id={`${selectLabelId}-container-label`}>
+                {t('translation|Container')}
+              </InputLabel>
+              <Select
+                labelId={`${selectLabelId}-container-label`}
+                id={`${selectLabelId}-container`}
+                value={selectedContainer}
+                onChange={event => {
+                  setSelectedContainer(event.target.value);
+                  clearLogs();
+                }}
+                label={t('translation|Container')}
+                sx={{ borderRadius: '2px', fontSize: '0.8125rem' }}
+              >
+                {containers.map(container => (
+                  <MenuItem key={container} value={container}>
+                    {container}
+                    {hasContainerRestarted(container) && ` (${t('translation|Restarted')})`}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <FormControl size="small" sx={{ flex: 1, minWidth: 0 }}>
+              <InputLabel id={`${selectLabelId}-severity-label`}>
+                {t('translation|Severity')}
+              </InputLabel>
+              <Select
+                labelId={`${selectLabelId}-severity-label`}
+                id={`${selectLabelId}-severity`}
+                multiple
+                value={selectedSeverities}
+                onChange={event => {
+                  const value = event.target.value as LogSeverity[];
+                  if (value.length > 0) {
+                    setStoredSeverities(value);
+                  }
+                }}
+                label={t('translation|Severity')}
+                renderValue={selected =>
+                  selected.length === ALL_SEVERITIES.length
+                    ? t('translation|All')
+                    : (selected as LogSeverity[]).map(s => s.toUpperCase()).join(', ')
+                }
+                sx={{ borderRadius: '2px', fontSize: '0.8125rem' }}
+              >
+                {ALL_SEVERITIES.map(severity => (
+                  <MenuItem key={severity} value={severity}>
+                    <Checkbox checked={selectedSeverities.includes(severity)} size="small" />
+                    <ListItemText primary={severity.toUpperCase()} />
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+
+          {/* Row 3: Previous + Options popover + Expand */}
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+              minWidth: 0,
+            }}
+          >
+            <LightTooltip
+              title={
+                hasContainerRestarted(selectedContainer)
+                  ? t('translation|Show logs for previous instances of this container.')
+                  : t(
+                      'translation|You can only select this option for containers that have been restarted.'
+                    )
               }
+            >
+              <FormControlLabel
+                sx={{
+                  m: 0,
+                  '& .MuiFormControlLabel-label': { fontSize: '0.75rem', whiteSpace: 'nowrap' },
+                }}
+                label={t('translation|Show previous')}
+                disabled={!hasContainerRestarted(selectedContainer)}
+                control={
+                  <Switch
+                    size="small"
+                    sx={{ transform: 'scale(0.8)' }}
+                    checked={showPrevious}
+                    onChange={handlePreviousChange}
+                  />
+                }
+              />
+            </LightTooltip>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
+              <Button
+                size="small"
+                variant="outlined"
+                aria-expanded={Boolean(optionsAnchorEl)}
+                onClick={e => setOptionsAnchorEl(e.currentTarget)}
+                sx={{
+                  fontSize: '0.75rem',
+                  minHeight: 28,
+                  px: 1,
+                  borderRadius: '2px',
+                  textTransform: 'none',
+                  borderColor: 'divider',
+                  color: 'text.primary',
+                }}
+              >
+                {t('translation|Options')}
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => launchWorkloadLogs(item, dispatchHeadlampEvent)}
+                sx={{
+                  fontSize: '0.75rem',
+                  minHeight: 28,
+                  px: 1,
+                  borderRadius: '2px',
+                  textTransform: 'none',
+                  borderColor: 'divider',
+                  color: 'text.primary',
+                  gap: 0.5,
+                }}
+              >
+                {t('translation|Expand')}
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0 }}
+                >
+                  <path
+                    d="M7 1.5H10.5V5M10.5 1.5L6.5 5.5M5 10.5H1.5V7M1.5 10.5L5.5 6.5"
+                    stroke="currentColor"
+                    strokeWidth="1.25"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </Button>
+            </Box>
+          </Box>
+
+          <Popover
+            open={Boolean(optionsAnchorEl)}
+            anchorEl={optionsAnchorEl}
+            onClose={() => setOptionsAnchorEl(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            slotProps={{
+              paper: {
+                elevation: 0,
+                sx: {
+                  p: 1.5,
+                  borderRadius: '2px',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 1.25,
+                  minWidth: 210,
+                },
+              },
+            }}
+          >
+            <FormControl size="small" fullWidth>
+              <InputLabel id={`${selectLabelId}-lines-label`}>{t('translation|Lines')}</InputLabel>
+              <Select
+                labelId={`${selectLabelId}-lines-label`}
+                id={`${selectLabelId}-lines`}
+                label={t('translation|Lines')}
+                value={lines}
+                onChange={handleLinesChange}
+                sx={{ borderRadius: '2px', fontSize: '0.8125rem' }}
+              >
+                {[100, 1000, 2500].map(i => (
+                  <MenuItem key={i} value={i}>
+                    {i}
+                  </MenuItem>
+                ))}
+                <MenuItem value={-1}>{t('translation|All')}</MenuItem>
+              </Select>
+            </FormControl>
+
+            <FormControl size="small" fullWidth>
+              <InputLabel id={`${selectLabelId}-since-label`}>{t('translation|Since')}</InputLabel>
+              <Select
+                labelId={`${selectLabelId}-since-label`}
+                id={`${selectLabelId}-since`}
+                label={t('translation|Since')}
+                value={sinceSeconds}
+                onChange={handleSinceChange}
+                sx={{ borderRadius: '2px', fontSize: '0.8125rem' }}
+              >
+                <MenuItem value={0}>{t('translation|All time')}</MenuItem>
+                <MenuItem value={300}>{t('translation|Last 5 minutes')}</MenuItem>
+                <MenuItem value={900}>{t('translation|Last 15 minutes')}</MenuItem>
+                <MenuItem value={3600}>{t('translation|Last hour')}</MenuItem>
+                <MenuItem value={21600}>{t('translation|Last 6 hours')}</MenuItem>
+                <MenuItem value={86400}>{t('translation|Last 24 hours')}</MenuItem>
+              </Select>
+            </FormControl>
+
+            <FormControlLabel
+              sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8125rem' } }}
+              control={
+                <Switch
+                  checked={showTimestamps}
+                  onChange={handleTimestampsChange}
+                  size="small"
+                  sx={{ transform: 'scale(0.8)' }}
+                />
+              }
+              label={t('translation|Timestamps')}
+            />
+
+            <FormControlLabel
+              sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8125rem' } }}
+              control={
+                <Switch
+                  checked={follow}
+                  onChange={handleFollowChange}
+                  size="small"
+                  sx={{ transform: 'scale(0.8)' }}
+                />
+              }
+              label={t('translation|Follow')}
+            />
+          </Popover>
+        </Box>,
+      ]
+    : [
+        <Box
+          key="container-controls"
+          sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', width: '100%' }}
+        >
+          {/* Pod selection dropdown */}
+          <FormControl sx={{ minWidth: 200 }}>
+            <InputLabel id={`${selectLabelId}-pod-label`}>{t('translation|Select Pod')}</InputLabel>
+            <Select
+              labelId={`${selectLabelId}-pod-label`}
+              id={`${selectLabelId}-pod`}
+              value={selectedPodIndex}
+              onChange={event => {
+                const podIndex = event.target.value as number | 'all';
+                setSelectedPodIndex(podIndex);
+                if (podIndex !== 'all') {
+                  const podContainers = podContainerNames(pods[podIndex]);
+                  if (podContainers.length > 0 && !podContainers.includes(selectedContainer)) {
+                    setSelectedContainer(podContainers[0]);
+                  }
+                }
+                clearLogs();
+              }}
+              label={t('translation|Select Pod')}
+            >
+              <MenuItem value="all">{t('translation|All Pods')}</MenuItem>
+              {pods.map((pod, index) => (
+                <MenuItem key={pod.getName()} value={index}>
+                  {pod.getName()}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {/* Container selection dropdown */}
+          <FormControl sx={{ minWidth: 200 }}>
+            <InputLabel id={`${selectLabelId}-container-label`}>
+              {t('translation|Container')}
+            </InputLabel>
+            <Select
+              labelId={`${selectLabelId}-container-label`}
+              id={`${selectLabelId}-container`}
+              value={selectedContainer}
+              onChange={event => {
+                setSelectedContainer(event.target.value);
+                clearLogs();
+              }}
+              label={t('translation|Container')}
+            >
+              {containers.map(container => (
+                <MenuItem key={container} value={container}>
+                  {container}
+                  {hasContainerRestarted(container) && ` (${t('translation|Restarted')})`}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {/* Lines selector */}
+          <FormControl sx={{ minWidth: 120 }}>
+            <InputLabel id={`${selectLabelId}-lines-label`}>{t('translation|Lines')}</InputLabel>
+            <Select
+              labelId={`${selectLabelId}-lines-label`}
+              id={`${selectLabelId}-lines`}
+              label={t('translation|Lines')}
+              value={lines}
+              onChange={handleLinesChange}
+            >
+              {[100, 1000, 2500].map(i => (
+                <MenuItem key={i} value={i}>
+                  {i}
+                </MenuItem>
+              ))}
+              <MenuItem value={-1}>{t('translation|All')}</MenuItem>
+            </Select>
+          </FormControl>
+
+          {/* Since (time window) selector */}
+          <FormControl sx={{ minWidth: 140 }}>
+            <InputLabel id={`${selectLabelId}-since-label`}>{t('translation|Since')}</InputLabel>
+            <Select
+              labelId={`${selectLabelId}-since-label`}
+              id={`${selectLabelId}-since`}
+              label={t('translation|Since')}
+              value={sinceSeconds}
+              onChange={handleSinceChange}
+            >
+              <MenuItem value={0}>{t('translation|All time')}</MenuItem>
+              <MenuItem value={300}>{t('translation|Last 5 minutes')}</MenuItem>
+              <MenuItem value={900}>{t('translation|Last 15 minutes')}</MenuItem>
+              <MenuItem value={3600}>{t('translation|Last hour')}</MenuItem>
+              <MenuItem value={21600}>{t('translation|Last 6 hours')}</MenuItem>
+              <MenuItem value={86400}>{t('translation|Last 24 hours')}</MenuItem>
+            </Select>
+          </FormControl>
+
+          {/* Severity filter dropdown */}
+          <FormControl sx={{ minWidth: 140 }}>
+            <InputLabel id={`${selectLabelId}-severity-label`}>
+              {t('translation|Severity')}
+            </InputLabel>
+            <Select
+              labelId={`${selectLabelId}-severity-label`}
+              id={`${selectLabelId}-severity`}
+              multiple
+              value={selectedSeverities}
+              onChange={event => {
+                const value = event.target.value as LogSeverity[];
+                if (value.length > 0) {
+                  setStoredSeverities(value);
+                }
+              }}
+              label={t('translation|Severity')}
+              renderValue={selected =>
+                selected.length === ALL_SEVERITIES.length
+                  ? t('translation|All')
+                  : (selected as LogSeverity[]).map(s => s.toUpperCase()).join(', ')
+              }
+            >
+              {ALL_SEVERITIES.map(severity => (
+                <MenuItem key={severity} value={severity}>
+                  <Checkbox checked={selectedSeverities.includes(severity)} size="small" />
+                  <ListItemText primary={severity.toUpperCase()} />
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {/* Show previous logs switch */}
+          <LightTooltip
+            title={
+              hasContainerRestarted(selectedContainer)
+                ? t('translation|Show logs for previous instances of this container.')
+                : t(
+                    'translation|You can only select this option for containers that have been restarted.'
+                  )
             }
-            clearLogs();
-          }}
-          label={t('translation|Select Pod')}
-        >
-          <MenuItem value="all">{t('translation|All Pods')}</MenuItem>
-          {pods.map((pod, index) => (
-            <MenuItem key={pod.getName()} value={index}>
-              {pod.getName()}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-
-      {/* Container selection dropdown */}
-      <FormControl sx={{ minWidth: 200 }}>
-        <InputLabel id={`${selectLabelId}-container-label`}>
-          {t('translation|Container')}
-        </InputLabel>
-        <Select
-          labelId={`${selectLabelId}-container-label`}
-          id={`${selectLabelId}-container`}
-          value={selectedContainer}
-          onChange={event => {
-            setSelectedContainer(event.target.value);
-            clearLogs();
-          }}
-          label={t('translation|Container')}
-        >
-          {containers.map(container => (
-            <MenuItem key={container} value={container}>
-              {container}
-              {hasContainerRestarted(container) && ` (${t('translation|Restarted')})`}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-
-      {/* Lines selector */}
-      <FormControl sx={{ minWidth: 120 }}>
-        <InputLabel id={`${selectLabelId}-lines-label`}>{t('translation|Lines')}</InputLabel>
-        <Select
-          labelId={`${selectLabelId}-lines-label`}
-          id={`${selectLabelId}-lines`}
-          label={t('translation|Lines')}
-          value={lines}
-          onChange={handleLinesChange}
-        >
-          {[100, 1000, 2500].map(i => (
-            <MenuItem key={i} value={i}>
-              {i}
-            </MenuItem>
-          ))}
-          <MenuItem value={-1}>{t('translation|All')}</MenuItem>
-        </Select>
-      </FormControl>
-
-      {/* Since (time window) selector */}
-      <FormControl sx={{ minWidth: 140 }}>
-        <InputLabel id={`${selectLabelId}-since-label`}>{t('translation|Since')}</InputLabel>
-        <Select
-          labelId={`${selectLabelId}-since-label`}
-          id={`${selectLabelId}-since`}
-          label={t('translation|Since')}
-          value={sinceSeconds}
-          onChange={handleSinceChange}
-        >
-          <MenuItem value={0}>{t('translation|All time')}</MenuItem>
-          <MenuItem value={300}>{t('translation|Last 5 minutes')}</MenuItem>
-          <MenuItem value={900}>{t('translation|Last 15 minutes')}</MenuItem>
-          <MenuItem value={3600}>{t('translation|Last hour')}</MenuItem>
-          <MenuItem value={21600}>{t('translation|Last 6 hours')}</MenuItem>
-          <MenuItem value={86400}>{t('translation|Last 24 hours')}</MenuItem>
-        </Select>
-      </FormControl>
-
-      {/* Severity filter dropdown */}
-      <FormControl sx={{ minWidth: 140 }}>
-        <InputLabel id={`${selectLabelId}-severity-label`}>{t('translation|Severity')}</InputLabel>
-        <Select
-          labelId={`${selectLabelId}-severity-label`}
-          id={`${selectLabelId}-severity`}
-          multiple
-          value={selectedSeverities}
-          onChange={event => {
-            const value = event.target.value as LogSeverity[];
-            if (value.length > 0) {
-              setStoredSeverities(value);
-            }
-          }}
-          label={t('translation|Severity')}
-          renderValue={selected =>
-            selected.length === ALL_SEVERITIES.length
-              ? t('translation|All')
-              : (selected as LogSeverity[]).map(s => s.toUpperCase()).join(', ')
-          }
-        >
-          {ALL_SEVERITIES.map(severity => (
-            <MenuItem key={severity} value={severity}>
-              <Checkbox checked={selectedSeverities.includes(severity)} size="small" />
-              <ListItemText primary={severity.toUpperCase()} />
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-
-      {/* Show previous logs switch */}
-      <LightTooltip
-        title={
-          hasContainerRestarted(selectedContainer)
-            ? t('translation|Show logs for previous instances of this container.')
-            : t(
-                'translation|You can only select this option for containers that have been restarted.'
-              )
-        }
-      >
-        <PaddedFormControlLabel
-          label={t('translation|Show previous')}
-          disabled={!hasContainerRestarted(selectedContainer)}
-          control={
-            <Switch
-              size="small"
-              sx={{ transform: 'scale(0.8)' }}
-              checked={showPrevious}
-              onChange={handlePreviousChange}
+          >
+            <PaddedFormControlLabel
+              label={t('translation|Show previous')}
+              disabled={!hasContainerRestarted(selectedContainer)}
+              control={
+                <Switch
+                  size="small"
+                  sx={{ transform: 'scale(0.8)' }}
+                  checked={showPrevious}
+                  onChange={handlePreviousChange}
+                />
+              }
             />
-          }
-        />
-      </LightTooltip>
+          </LightTooltip>
 
-      {/* Timestamps switch */}
-      <LightTooltip title={t('translation|Show timestamps in the logs.')}>
-        <PaddedFormControlLabel
-          control={
-            <Switch
-              checked={showTimestamps}
-              onChange={handleTimestampsChange}
-              size="small"
-              sx={{ transform: 'scale(0.8)' }}
+          {/* Timestamps switch */}
+          <LightTooltip title={t('translation|Show timestamps in the logs.')}>
+            <PaddedFormControlLabel
+              control={
+                <Switch
+                  checked={showTimestamps}
+                  onChange={handleTimestampsChange}
+                  size="small"
+                  sx={{ transform: 'scale(0.8)' }}
+                />
+              }
+              label={t('translation|Timestamps')}
+              disabled={false}
             />
-          }
-          label={t('translation|Timestamps')}
-          disabled={false}
-        />
-      </LightTooltip>
+          </LightTooltip>
 
-      {/* Follow logs switch */}
-      <LightTooltip title={t('translation|Follow logs in real-time.')}>
-        <PaddedFormControlLabel
-          control={
-            <Switch
-              checked={follow}
-              onChange={handleFollowChange}
-              size="small"
-              sx={{ transform: 'scale(0.8)' }}
+          {/* Follow logs switch */}
+          <LightTooltip title={t('translation|Follow logs in real-time.')}>
+            <PaddedFormControlLabel
+              control={
+                <Switch
+                  checked={follow}
+                  onChange={handleFollowChange}
+                  size="small"
+                  sx={{ transform: 'scale(0.8)' }}
+                />
+              }
+              label={t('translation|Follow')}
+              disabled={false}
             />
-          }
-          label={t('translation|Follow')}
-          disabled={false}
-        />
-      </LightTooltip>
-    </Box>,
-  ];
+          </LightTooltip>
+        </Box>,
+      ];
 
   return (
     <LogViewer

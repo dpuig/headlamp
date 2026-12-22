@@ -17,7 +17,7 @@
 import { ThemeProvider } from '@mui/material/styles';
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import { ApiError } from '../../lib/k8s/api/v2/ApiError';
@@ -34,9 +34,12 @@ import StatefulSet from '../../lib/k8s/statefulSet';
 import type { Workload } from '../../lib/k8s/Workload';
 import { createMuiTheme } from '../../lib/themes';
 import { setConfig } from '../../redux/configSlice';
+import { setDetailDrawerEnabled } from '../../redux/drawerModeSlice';
 import { setNamespaceFilter } from '../../redux/filterSlice';
 import reducers from '../../redux/reducers/reducers';
 import { TestContext } from '../../test';
+import { Activity } from '../activity/Activity';
+import { activitySlice } from '../activity/activitySlice';
 import { setTheme, themeSlice } from '../App/themeSlice';
 import SectionTabs from '../SectionsLayout/SectionTabs';
 import { TabStatusProvider } from '../SectionsLayout/TabStatus';
@@ -51,6 +54,34 @@ import WorkloadList, { type WorkloadListSource } from './WorkloadList';
 const DontDeleteMe = App;
 
 vi.mock('../Sidebar/useSidebarItems', () => ({ useSidebarItems: vi.fn() }));
+vi.mock('../common/Resource/LogsButton', async () => {
+  const actual = await vi.importActual<typeof import('../common/Resource/LogsButton')>(
+    '../common/Resource/LogsButton'
+  );
+  return {
+    ...actual,
+    WorkloadLogs: ({ item }: { item: Workload }) => (
+      <div data-testid="mock-workload-logs">Logs for {item.metadata.name}</div>
+    ),
+  };
+});
+vi.mock('../common/ObjectEventList', () => ({
+  default: ({ object }: { object: Workload }) => (
+    <div data-testid="mock-events">Events for {object.metadata.name}</div>
+  ),
+}));
+vi.mock('../resourceMap/details/KubeNodeDetails', () => ({
+  KubeObjectDetails: ({ resource }: { resource: Workload }) => (
+    <div data-testid="mock-details">Details for {resource.metadata.name}</div>
+  ),
+}));
+vi.mock('../common/Resource/EditorDialog', () => ({
+  default: ({ item, onSave }: { item: any; onSave: any }) => (
+    <div data-testid="mock-yaml" data-readonly={String(onSave === null)}>
+      YAML for {item?.metadata?.name}
+    </div>
+  ),
+}));
 
 const OLD = '2026-01-01T02:00:00Z';
 
@@ -233,24 +264,26 @@ function renderWithTabs(
 
   const clusterParam = clusters.join('+');
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (visible: boolean) => (
+  const tree = (visible: boolean, currentSources: WorkloadListSource[]) => (
     <QueryClientProvider client={queryClient}>
       <TestContext store={store} routerMap={{ cluster: clusterParam }} urlPrefix="/c">
         <ThemeProvider theme={createMuiTheme({ name: 'Test', layout: 'sections' })}>
           <TabStatusProvider>
             <SectionTabs />
-            {visible ? <WorkloadList sources={sources} /> : <div data-testid="other-page" />}
+            {visible ? <WorkloadList sources={currentSources} /> : <div data-testid="other-page" />}
           </TabStatusProvider>
         </ThemeProvider>
       </TestContext>
     </QueryClientProvider>
   );
 
-  const rendered = render(tree(showPage));
+  const rendered = render(tree(showPage, sources));
   return {
     ...rendered,
     store,
-    rerenderVisible: (visible: boolean) => rendered.rerender(tree(visible)),
+    rerenderVisible: (visible: boolean) => rendered.rerender(tree(visible, sources)),
+    rerenderSources: (nextSources: WorkloadListSource[]) =>
+      rendered.rerender(tree(showPage, nextSources)),
   };
 }
 
@@ -680,5 +713,328 @@ describe('WorkloadList', () => {
     } finally {
       spies.forEach(s => s.mockRestore());
     }
+  });
+
+  describe('inspector integration', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    function mockViewportWidth(docked: boolean) {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: docked ? query.includes('min-width:1280px') : false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }));
+    }
+
+    beforeEach(() => {
+      mockViewportWidth(true);
+    });
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    function makeThreeDeps() {
+      const depA = make(Deployment, 'Deployment', {
+        name: 'alpha-api',
+        namespace: 'shop',
+        uid: 'uid-alpha',
+        spec: { replicas: 1 },
+        status: { observedGeneration: 1, replicas: 1, updatedReplicas: 1, readyReplicas: 0 },
+      });
+      const depB = make(Deployment, 'Deployment', {
+        name: 'beta-worker',
+        namespace: 'data',
+        uid: 'uid-beta',
+        spec: { replicas: 2 },
+        status: { observedGeneration: 1, replicas: 2, updatedReplicas: 2, readyReplicas: 2 },
+      });
+      const depC = make(Deployment, 'Deployment', {
+        name: 'gamma-web',
+        namespace: 'web',
+        uid: 'uid-gamma',
+        spec: { replicas: 1 },
+        status: { observedGeneration: 1, replicas: 1, updatedReplicas: 1, readyReplicas: 1 },
+      });
+      return { depA, depB, depC };
+    }
+
+    it('opens on name and free row click; checkbox, row menu and namespace link do not open it', async () => {
+      const { depA, depB } = makeThreeDeps();
+      const sources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA, depB] } }),
+      });
+
+      renderWithTabs(sources);
+
+      expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+
+      // Namespace link does not open inspector
+      const nsLink = screen.getByRole('link', { name: 'shop' });
+      fireEvent.click(nsLink);
+      expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+
+      // Row checkbox (if present) or any button inside the row does not open inspector
+      const rows = screen.getAllByRole('row').slice(1);
+      const rowCheckbox = within(rows[0]).queryByRole('checkbox');
+      if (rowCheckbox) {
+        fireEvent.click(rowCheckbox);
+        expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+      }
+      const rowButtons = within(rows[0]).queryAllByRole('button');
+      for (const btn of rowButtons) {
+        fireEvent.click(btn);
+        expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+        // Close any opened row menu before continuing
+        const openMenu = document.querySelector('[role="menu"]');
+        if (openMenu) {
+          fireEvent.keyDown(openMenu, { key: 'Escape' });
+        }
+      }
+
+      // Plain click on name opens inspector and sets aria-current="true"
+      const alphaLink = screen.getByRole('link', { name: 'alpha-api' });
+      fireEvent.click(alphaLink);
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+      expect(alphaLink).toHaveAttribute('aria-current', 'true');
+
+      // Plain click on free part of another row switches inspector to that item and focuses its name link
+      const betaLink = screen.getByRole('link', { name: 'beta-worker' });
+      const betaRow = betaLink.closest('tr')!;
+      const betaKindCell = within(betaRow).getByText('Deployment');
+      fireEvent.click(betaKindCell);
+      expect(screen.getByRole('region', { name: 'beta-worker' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(betaLink);
+    });
+
+    it('Cmd+click on a name opens neither inspector nor Activity panel and does not cancel default action', () => {
+      const { depA } = makeThreeDeps();
+      const sources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA] } }),
+      });
+      const launchSpy = vi.spyOn(Activity, 'launch').mockImplementation(() => {});
+
+      try {
+        const { store } = renderWithTabs(sources);
+        store.dispatch(setDetailDrawerEnabled(true));
+
+        const alphaLink = screen.getByRole('link', { name: 'alpha-api' });
+        const clickEvent = new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          metaKey: true,
+        });
+        const notCancelled = alphaLink.dispatchEvent(clickEvent);
+
+        expect(notCancelled).toBe(true);
+        expect(clickEvent.defaultPrevented).toBe(false);
+        expect(launchSpy).not.toHaveBeenCalled();
+        expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+      } finally {
+        launchSpy.mockRestore();
+      }
+    });
+
+    it('supports full keyboard path: Enter, Down, Down, Up, shortcut i/F6 in and back, Escape', async () => {
+      const { depA, depB, depC } = makeThreeDeps();
+      const sources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA, depB, depC] } }),
+      });
+
+      renderWithTabs(sources);
+
+      const linkA = screen.getByRole('link', { name: 'alpha-api' });
+      const linkB = screen.getByRole('link', { name: 'beta-worker' });
+      const linkC = screen.getByRole('link', { name: 'gamma-web' });
+
+      // Focus row 0 and press Enter -> opens inspector, focus stays on name
+      linkA.focus();
+      expect(document.activeElement).toBe(linkA);
+      fireEvent.keyDown(linkA, { key: 'Enter' });
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+      expect(document.activeElement).toBe(linkA);
+
+      // Down -> moves focus & selection to row 1
+      fireEvent.keyDown(linkA, { key: 'ArrowDown' });
+      expect(screen.getByRole('region', { name: 'beta-worker' })).toBeInTheDocument();
+      expect(document.activeElement).toBe(linkB);
+
+      // Down -> moves focus & selection to row 2
+      fireEvent.keyDown(linkB, { key: 'ArrowDown' });
+      expect(screen.getByRole('region', { name: 'gamma-web' })).toBeInTheDocument();
+      expect(document.activeElement).toBe(linkC);
+
+      // Up -> moves focus & selection back to row 1
+      fireEvent.keyDown(linkC, { key: 'ArrowUp' });
+      expect(screen.getByRole('region', { name: 'beta-worker' })).toBeInTheDocument();
+      expect(document.activeElement).toBe(linkB);
+
+      // Shortcut 'i' -> moves focus into inspector
+      const region = screen.getByRole('region', { name: 'beta-worker' });
+      fireEvent.keyDown(document.activeElement!, { key: 'i' });
+      expect(region.contains(document.activeElement)).toBe(true);
+
+      // Shortcut 'i' again -> moves focus back to row 1's name link
+      fireEvent.keyDown(document.activeElement!, { key: 'i' });
+      expect(document.activeElement).toBe(linkB);
+
+      // Shortcut 'F6' -> moves focus into inspector, and back
+      fireEvent.keyDown(document.activeElement!, { key: 'F6' });
+      expect(region.contains(document.activeElement)).toBe(true);
+      fireEvent.keyDown(document.activeElement!, { key: 'F6' });
+      expect(document.activeElement).toBe(linkB);
+
+      // Escape -> closes inspector and returns focus to row 1's name link
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(screen.queryByRole('region', { name: 'beta-worker' })).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(linkB);
+    });
+
+    it('Escape inside an open menu does not close the inspector', () => {
+      const { depA } = makeThreeDeps();
+      const sources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA] } }),
+      });
+
+      renderWithTabs(sources);
+      fireEvent.click(screen.getByRole('link', { name: 'alpha-api' }));
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+
+      // Simulate an open menu layer above the inspector
+      const menu = document.createElement('div');
+      menu.setAttribute('role', 'menu');
+      const menuItem = document.createElement('button');
+      menuItem.setAttribute('role', 'menuitem');
+      menuItem.textContent = 'Delete';
+      menu.appendChild(menuItem);
+      document.body.appendChild(menu);
+
+      try {
+        menuItem.focus();
+        fireEvent.keyDown(menuItem, { key: 'Escape' });
+        expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+      } finally {
+        menu.remove();
+      }
+    });
+
+    it('Escape does not close the inspector while a full-size Activity panel is open above it', () => {
+      const { depA } = makeThreeDeps();
+      const sources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA] } }),
+      });
+
+      const { store } = renderWithTabs(sources);
+      fireEvent.click(screen.getByRole('link', { name: 'alpha-api' }));
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+
+      // Open a full-size Activity (e.g. Expand Logs)
+      act(() => {
+        store.dispatch(
+          activitySlice.actions.launchActivity({
+            id: 'logs-uid-alpha',
+            location: 'full',
+            content: null,
+          })
+        );
+      });
+
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+
+      // Once the Activity closes, Escape closes the inspector again
+      act(() => {
+        store.dispatch(activitySlice.actions.close('logs-uid-alpha'));
+      });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+    });
+
+    it('moves focus into the inspector heading under 1280 px when opening via Enter and returns it on Escape', () => {
+      mockViewportWidth(false);
+
+      const { depA } = makeThreeDeps();
+      const sources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA] } }),
+      });
+
+      renderWithTabs(sources);
+      const linkA = screen.getByRole('link', { name: 'alpha-api' });
+      linkA.focus();
+      fireEvent.keyDown(linkA, { key: 'Enter' });
+
+      const region = screen.getByRole('region', { name: 'alpha-api' });
+      expect(region).toBeInTheDocument();
+      expect(region.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement?.tagName).toBe('H2');
+
+      // Pressing i or F6 under 1280 px keeps focus in the inspector and never focuses the covered list
+      fireEvent.keyDown(document.activeElement!, { key: 'i' });
+      expect(region.contains(document.activeElement)).toBe(true);
+      fireEvent.keyDown(document.activeElement!, { key: 'F6' });
+      expect(region.contains(document.activeElement)).toBe(true);
+
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(linkA);
+    });
+
+    it('distinguishes deleted from cluster vs filtered out vs list no longer readable', () => {
+      const { depA, depB } = makeThreeDeps();
+      const initialSources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA, depB] } }),
+      });
+
+      const { store, rerenderSources } = renderWithTabs(initialSources);
+
+      fireEvent.click(screen.getByRole('link', { name: 'alpha-api' }));
+      const region = screen.getByRole('region', { name: 'alpha-api' });
+      expect(region).toBeInTheDocument();
+      expect(within(region).queryByText(/Deleted from cluster/i)).not.toBeInTheDocument();
+
+      // 1. Filtered out by namespace -> NOT deleted
+      store.dispatch(setNamespaceFilter(['data']));
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('region', { name: 'alpha-api' })).queryByText(
+          /Deleted from cluster/i
+        )
+      ).not.toBeInTheDocument();
+
+      // 2. List no longer readable (403) -> NOT deleted
+      store.dispatch(setNamespaceFilter([]));
+      rerenderSources(
+        buildSources({
+          Deployment: makeList({
+            'prod-eu': { error: new ApiError('Forbidden', { status: 403, cluster: 'prod-eu' }) },
+          }),
+        })
+      );
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('region', { name: 'alpha-api' })).queryByText(
+          /Deleted from cluster/i
+        )
+      ).not.toBeInTheDocument();
+
+      // 3. List succeeds without depA -> Deleted from cluster!
+      rerenderSources(
+        buildSources({
+          Deployment: makeList({ 'prod-eu': { items: [depB] } }),
+        })
+      );
+      const goneRegion = screen.getByRole('region', { name: 'alpha-api' });
+      expect(within(goneRegion).getByText(/Deleted from cluster/i)).toBeInTheDocument();
+      expect(within(goneRegion).getByRole('tab', { name: /YAML/i })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+    });
   });
 });

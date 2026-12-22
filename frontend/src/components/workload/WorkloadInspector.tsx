@@ -1,0 +1,794 @@
+/*
+ * Copyright 2026 The Kubernetes Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import MuiLink from '@mui/material/Link';
+import { useTheme } from '@mui/material/styles';
+import Typography from '@mui/material/Typography';
+import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
+import type Pod from '../../lib/k8s/pod';
+import type { Workload, WorkloadHealthCategory } from '../../lib/k8s/Workload';
+import { getWorkloadHealth, type WorkloadHealth } from '../../lib/k8s/workloadHealth';
+import { timeAgo } from '../../lib/util';
+import ObjectEventList from '../common/ObjectEventList';
+import EditorDialog from '../common/Resource/EditorDialog';
+import { LOGGABLE_WORKLOAD_KINDS, WorkloadLogs } from '../common/Resource/LogsButton';
+import { KubeObjectDetails } from '../resourceMap/details/KubeNodeDetails';
+
+const SELECTION_SETTLE_MS = 250;
+
+export type InspectorTab = 'logs' | 'yaml' | 'events' | 'details';
+
+export interface WorkloadInspectorProps {
+  item: Workload;
+  health: WorkloadHealth;
+  pods?: Pod[];
+  podsWereRead?: boolean;
+  multiCluster?: boolean;
+  isDeleted?: boolean;
+  showBack?: boolean;
+  onClose: () => void;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
+}
+
+export function formatStatusParts(
+  item: Workload,
+  health: WorkloadHealth,
+  t: (key: string) => string
+): { ratio: string; label: string; text: string } {
+  const ratio =
+    health.ready !== undefined && health.total !== undefined
+      ? `${health.ready}/${health.total}`
+      : '';
+
+  let label = '';
+  switch (health.category) {
+    case 'failed':
+      label = health.reason || t('translation|Failed');
+      break;
+    case 'degraded':
+      label = health.reason || t('translation|Partial');
+      break;
+    case 'transitional':
+      if (health.change === 'updating') label = t('translation|Updating');
+      else if (health.change === 'ending') label = t('translation|Ending');
+      else if (health.change === 'running') label = t('translation|Running');
+      else label = t('translation|Starting');
+      break;
+    case 'suspended':
+      label = t('translation|Suspended');
+      break;
+    case 'healthy':
+      if (!ratio) {
+        label = item.kind === 'Job' ? t('translation|Complete') : t('translation|Healthy');
+      }
+      break;
+  }
+
+  return { ratio, label, text: [ratio, label].filter(Boolean).join(' ') };
+}
+
+export function HealthMark({ category }: { category: WorkloadHealthCategory }) {
+  if (category === 'failed') {
+    return (
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ flexShrink: 0 }}>
+        <polygon points="5,1 9,5 5,9 1,5" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (category === 'degraded') {
+    return (
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ flexShrink: 0 }}>
+        <circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.25" />
+        <path d="M5 1 A4 4 0 0 0 5 9 Z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (category === 'transitional') {
+    return (
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ flexShrink: 0 }}>
+        <circle
+          cx="5"
+          cy="5"
+          r="4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          strokeDasharray="2.2 1.8"
+        />
+      </svg>
+    );
+  }
+  return null;
+}
+
+function getInitialTab(health: WorkloadHealth, hasLogs: boolean): InspectorTab {
+  if (health.category === 'failed' || health.category === 'degraded') {
+    return hasLogs ? 'logs' : 'events';
+  }
+  if (health.category === 'transitional') {
+    return 'events';
+  }
+  return 'details';
+}
+
+function pickInitialPodName(pods?: Pod[]): string | undefined {
+  if (!pods || pods.length === 0) return undefined;
+  let startingPod: string | undefined;
+  for (const pod of pods) {
+    const { category } = getWorkloadHealth(pod);
+    if (category === 'failed' || category === 'degraded') {
+      return pod.metadata.name;
+    }
+    if (category === 'transitional' && !startingPod) {
+      startingPod = pod.metadata.name;
+    }
+  }
+  return startingPod;
+}
+
+function summarizePods(pods?: Pod[]): { node?: string; restarts?: number } {
+  if (!pods || pods.length === 0) return {};
+  const nodes = [...new Set(pods.map(p => p.spec?.nodeName).filter(Boolean) as string[])];
+  const node =
+    nodes.length === 0
+      ? undefined
+      : nodes.length === 1
+      ? nodes[0]
+      : `${nodes[0]} (+${nodes.length - 1})`;
+
+  let restarts = 0;
+  for (const pod of pods) {
+    for (const cs of pod.status?.initContainerStatuses ?? []) {
+      restarts += cs.restartCount ?? 0;
+    }
+    for (const cs of pod.status?.containerStatuses ?? []) {
+      restarts += cs.restartCount ?? 0;
+    }
+  }
+  return { node, restarts };
+}
+
+export default function WorkloadInspector({
+  item,
+  health,
+  pods,
+  podsWereRead = true,
+  multiCluster = false,
+  isDeleted = false,
+  showBack = false,
+  onClose,
+  headingRef,
+}: WorkloadInspectorProps) {
+  const { t } = useTranslation(['translation', 'glossary']);
+  const theme = useTheme();
+  const focusRingColor =
+    theme.palette.link?.color ?? theme.palette.link?.main ?? theme.palette.primary.main;
+
+  const uid = item.metadata.uid ?? `${item.kind}/${item.metadata.namespace}/${item.metadata.name}`;
+  const hasLogs = LOGGABLE_WORKLOAD_KINDS.has(item.kind);
+
+  const tabs = useMemo<InspectorTab[]>(
+    () => (hasLogs ? ['logs', 'yaml', 'events', 'details'] : ['yaml', 'events', 'details']),
+    [hasLogs]
+  );
+
+  // Pick initial tab once per selected uid; never change tabs when health changes for the same item.
+  const [tabState, setTabState] = useState<{ uid: string; tab: InspectorTab }>(() => ({
+    uid,
+    tab: getInitialTab(health, hasLogs),
+  }));
+
+  const currentTab: InspectorTab = isDeleted
+    ? 'yaml'
+    : tabState.uid === uid
+    ? tabState.tab
+    : getInitialTab(health, hasLogs);
+
+  useEffect(() => {
+    if (tabState.uid !== uid) {
+      setTabState({ uid, tab: getInitialTab(health, hasLogs) });
+    }
+    // Intentionally keyed on uid/hasLogs only so a state change on the same item never switches tabs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, hasLogs]);
+
+  // Debounce network-backed tab mounting by 250 ms so quick ArrowDown navigation does not storm logs/APIs.
+  const [settledUid, setSettledUid] = useState<string | null>(null);
+  useEffect(() => {
+    setSettledUid(prev => (prev === uid ? prev : null));
+    const timer = window.setTimeout(() => setSettledUid(uid), SELECTION_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [uid]);
+
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const { ratio, label } = formatStatusParts(item, health, t);
+  const statusColor = isDeleted
+    ? theme.palette.error.main
+    : health.category === 'failed'
+    ? theme.palette.error.main
+    : health.category === 'degraded'
+    ? theme.palette.warning.main
+    : theme.palette.text.secondary;
+
+  const podSummary = useMemo(() => (podsWereRead ? summarizePods(pods) : {}), [pods, podsWereRead]);
+  const initialPodName = useMemo(() => pickInitialPodName(pods), [pods]);
+
+  const detailsUrl = useMemo(() => {
+    try {
+      return typeof item.getDetailsLink === 'function' ? item.getDetailsLink() : '';
+    } catch {
+      return '';
+    }
+  }, [item]);
+
+  const ageText = item.metadata.creationTimestamp
+    ? timeAgo(item.metadata.creationTimestamp, { format: 'mini' })
+    : undefined;
+
+  const metaFields: Array<{ key: string; label: string; value: string }> = [];
+  if (item.metadata.namespace) {
+    metaFields.push({
+      key: 'namespace',
+      label: t('glossary|Namespace'),
+      value: item.metadata.namespace,
+    });
+  }
+  if (multiCluster && item.cluster) {
+    metaFields.push({
+      key: 'cluster',
+      label: t('glossary|Cluster'),
+      value: item.cluster,
+    });
+  }
+  if (podSummary.node) {
+    metaFields.push({
+      key: 'node',
+      label: t('glossary|Node'),
+      value: podSummary.node,
+    });
+  }
+  if (podSummary.restarts !== undefined) {
+    metaFields.push({
+      key: 'restarts',
+      label: t('translation|Restarts'),
+      value: String(podSummary.restarts),
+    });
+  }
+  if (ageText) {
+    metaFields.push({
+      key: 'age',
+      label: t('translation|Age'),
+      value: ageText,
+    });
+  }
+
+  const tabLabels: Record<InspectorTab, string> = {
+    logs: t('translation|Logs'),
+    yaml: t('translation|YAML'),
+    events: t('glossary|Events'),
+    details: t('translation|Details'),
+  };
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, tab: InspectorTab) {
+    const enabledTabs = isDeleted ? (['yaml'] as InspectorTab[]) : tabs;
+    const currentIndex = enabledTabs.indexOf(tab);
+    if (currentIndex === -1) return;
+
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % enabledTabs.length;
+    else if (event.key === 'ArrowLeft')
+      nextIndex = (currentIndex - 1 + enabledTabs.length) % enabledTabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = enabledTabs.length - 1;
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      const nextTab = enabledTabs[nextIndex];
+      setTabState({ uid, tab: nextTab });
+      tabRefs.current[nextTab]?.focus();
+    }
+  }
+
+  const isSettled = settledUid === uid;
+  const tabPanelId = `workload-inspector-panel-${currentTab}`;
+
+  return (
+    <Box
+      component="section"
+      role="region"
+      aria-label={item.metadata.name}
+      data-testid="workload-inspector"
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        width: '100%',
+        minWidth: 0,
+        overflow: 'hidden',
+        backgroundColor: theme.palette.background.paper,
+        color: theme.palette.text.primary,
+        '& .MuiPaper-root': {
+          boxShadow: 'none',
+          borderRadius: '2px',
+        },
+        '& button:focus-visible, & a:focus-visible, & [tabindex]:focus-visible': {
+          outline: `2px solid ${focusRingColor}`,
+          outlineOffset: '-2px',
+        },
+      }}
+    >
+      {/* Header */}
+      <Box
+        sx={{
+          px: 2,
+          pt: 1.5,
+          pb: 1.25,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          flexShrink: 0,
+        }}
+      >
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+            mb: 0.5,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            {showBack && (
+              <Button
+                size="small"
+                variant="text"
+                onClick={onClose}
+                sx={{
+                  minWidth: 'auto',
+                  px: 0.75,
+                  py: 0.25,
+                  minHeight: 28,
+                  fontSize: '0.8125rem',
+                  textTransform: 'none',
+                  color: focusRingColor,
+                  borderRadius: '2px',
+                  gap: 0.5,
+                }}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0 }}
+                >
+                  <path
+                    d="M7.5 2L3.5 6L7.5 10"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {t('translation|Back')}
+              </Button>
+            )}
+            <Typography
+              component="span"
+              sx={{
+                fontFamily: 'monospace',
+                fontSize: '0.75rem',
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: theme.palette.text.secondary,
+              }}
+            >
+              {item.kind}
+            </Typography>
+          </Box>
+
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+            {detailsUrl && !isDeleted && (
+              <MuiLink
+                component={RouterLink}
+                to={detailsUrl}
+                underline="hover"
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  fontSize: '0.8125rem',
+                  color: focusRingColor,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {t('translation|Open full page')}
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0 }}
+                >
+                  <path
+                    d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5"
+                    stroke="currentColor"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </MuiLink>
+            )}
+            <IconButton
+              size="small"
+              onClick={onClose}
+              aria-label={t('translation|Close')}
+              sx={{
+                color: theme.palette.text.secondary,
+                borderRadius: '2px',
+                width: 28,
+                height: 28,
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path
+                  d="M3 3L11 11M11 3L3 11"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </IconButton>
+          </Box>
+        </Box>
+
+        <Box
+          component="h2"
+          ref={headingRef}
+          tabIndex={-1}
+          sx={{
+            m: 0,
+            fontSize: '1.125rem',
+            fontWeight: 600,
+            lineHeight: 1.3,
+            color: theme.palette.text.primary,
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
+        >
+          {item.metadata.name}
+        </Box>
+
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.75,
+            mt: 0.5,
+            color: statusColor,
+            fontSize: '0.8125rem',
+            fontWeight:
+              isDeleted || health.category === 'failed' || health.category === 'degraded'
+                ? 600
+                : 400,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          <HealthMark category={isDeleted ? 'failed' : health.category} />
+          {isDeleted ? (
+            <Box component="span">{t('translation|Deleted from cluster')}</Box>
+          ) : (
+            <>
+              {ratio && <Box component="span">{ratio}</Box>}
+              {label && <Box component="span">{label}</Box>}
+            </>
+          )}
+        </Box>
+
+        {isDeleted && (
+          <Box
+            role="status"
+            sx={{
+              mt: 1,
+              px: 1.25,
+              py: 0.75,
+              fontSize: '0.75rem',
+              color: theme.palette.text.primary,
+              backgroundColor: theme.palette.action.hover,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderLeft: `3px solid ${theme.palette.error.main}`,
+              borderRadius: '2px',
+            }}
+          >
+            {t(
+              'translation|This workload was removed from the cluster. Last known details stay open until you choose another item or close.'
+            )}
+          </Box>
+        )}
+
+        {!isDeleted && !podsWereRead && (
+          <Box
+            role="status"
+            sx={{
+              mt: 1,
+              px: 1.25,
+              py: 0.75,
+              fontSize: '0.75rem',
+              color: theme.palette.text.primary,
+              backgroundColor: theme.palette.action.hover,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderLeft: `3px solid ${theme.palette.warning.main}`,
+              borderRadius: '2px',
+            }}
+          >
+            {t(
+              'translation|Pods could not be read, so pod reasons, node, and restarts may be missing.'
+            )}
+          </Box>
+        )}
+
+        {metaFields.length > 0 && (
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              columnGap: 2,
+              rowGap: 0.75,
+              mt: 1.25,
+              pt: 1.25,
+              borderTop: '1px solid',
+              borderColor: 'divider',
+            }}
+          >
+            {metaFields.map(field => (
+              <Box key={field.key} sx={{ minWidth: 0 }}>
+                <Box
+                  sx={{
+                    fontFamily: 'monospace',
+                    fontSize: '0.75rem',
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: theme.palette.text.secondary,
+                  }}
+                >
+                  {field.label}
+                </Box>
+                <Box
+                  sx={{
+                    fontSize: '0.8125rem',
+                    color: theme.palette.text.primary,
+                    overflowWrap: 'anywhere',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {field.value}
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        )}
+      </Box>
+
+      {/* Tabs */}
+      <Box
+        role="tablist"
+        aria-label={t('translation|Workload inspector sections')}
+        sx={{
+          display: 'flex',
+          alignItems: 'stretch',
+          gap: 0.5,
+          px: 2,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          flexShrink: 0,
+        }}
+      >
+        {tabs.map(tab => {
+          const isSelected = currentTab === tab;
+          const disabled = isDeleted && tab !== 'yaml';
+          return (
+            <Box
+              key={tab}
+              component="button"
+              type="button"
+              role="tab"
+              id={`workload-inspector-tab-${tab}`}
+              ref={(el: HTMLButtonElement | null) => {
+                tabRefs.current[tab] = el;
+              }}
+              aria-selected={isSelected}
+              aria-controls={`workload-inspector-panel-${tab}`}
+              disabled={disabled}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => {
+                if (!disabled) setTabState({ uid, tab });
+              }}
+              onKeyDown={(e: KeyboardEvent<HTMLButtonElement>) => handleTabKeyDown(e, tab)}
+              sx={{
+                appearance: 'none',
+                border: 0,
+                borderBottom: '2px solid',
+                borderBottomColor: isSelected ? theme.palette.text.primary : 'transparent',
+                background: 'none',
+                cursor: disabled ? 'default' : 'pointer',
+                px: 1.25,
+                py: 1,
+                fontSize: '0.8125rem',
+                fontWeight: isSelected ? 600 : 400,
+                fontFamily: 'inherit',
+                color: disabled
+                  ? theme.palette.text.disabled
+                  : isSelected
+                  ? theme.palette.text.primary
+                  : theme.palette.text.secondary,
+                whiteSpace: 'nowrap',
+                '&:hover': !disabled
+                  ? {
+                      color: theme.palette.text.primary,
+                    }
+                  : undefined,
+              }}
+            >
+              {tabLabels[tab]}
+            </Box>
+          );
+        })}
+      </Box>
+
+      {/* Active tab body (lazy mounted) */}
+      <Box
+        role="tabpanel"
+        id={tabPanelId}
+        aria-labelledby={`workload-inspector-tab-${currentTab}`}
+        sx={{
+          flex: '1 1 0%',
+          minHeight: 0,
+          minWidth: 0,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          '& .MuiTableContainer-root': {
+            overflowX: 'auto',
+            maxWidth: '100%',
+          },
+          '& .MuiDialogContent-root': {
+            px: 1.5,
+            py: 1,
+          },
+          '& .MuiDialogTitle-root': {
+            display: 'none',
+          },
+        }}
+      >
+        {currentTab === 'logs' && !isDeleted && isSettled && (
+          <Box
+            sx={{
+              flex: '1 1 0%',
+              minHeight: 320,
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              '& #xterm-container': {
+                flex: '1 1 0%',
+                minHeight: 0,
+                height: 'auto !important',
+                flexDirection: 'column !important',
+              },
+              '& .xterm': {
+                height: '100% !important',
+                boxSizing: 'border-box',
+              },
+            }}
+          >
+            <WorkloadLogs key={uid} item={item} initialPodName={initialPodName} compact />
+          </Box>
+        )}
+
+        {currentTab === 'yaml' && (
+          <Box
+            sx={{
+              flex: '1 1 0%',
+              minHeight: 360,
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              '& .MuiDialogActions-root': {
+                display: 'none',
+              },
+            }}
+          >
+            <EditorDialog
+              key={uid}
+              noDialog
+              item={item.jsonData}
+              open
+              allowToHideManagedFields
+              onClose={onClose}
+              onSave={null}
+            />
+          </Box>
+        )}
+
+        {currentTab === 'events' && !isDeleted && isSettled && (
+          <Box
+            sx={{
+              p: 1.5,
+              minWidth: 0,
+              '& .MuiPaper-root': { overflowX: 'auto' },
+              // Hide Type (1) and From (3) in the 448 px inspector and collapse SimpleTable's 5-track grid to 3 tracks
+              // so Reason, Message and Age are readable without sideways scrolling.
+              '& table': {
+                width: '100%',
+                gridTemplateColumns:
+                  'minmax(88px, 0.9fr) minmax(160px, 1.8fr) minmax(56px, auto) !important',
+              },
+              '& th:nth-of-type(1), & td:nth-of-type(1), & th:nth-of-type(3), & td:nth-of-type(3)':
+                {
+                  display: 'none',
+                },
+              '& th, & td': {
+                px: 1,
+                minWidth: 0,
+                whiteSpace: 'normal',
+                wordBreak: 'normal',
+                overflowWrap: 'break-word',
+              },
+              '& th:nth-of-type(5), & td:nth-of-type(5)': {
+                whiteSpace: 'nowrap',
+              },
+            }}
+          >
+            <ObjectEventList key={uid} object={item} />
+          </Box>
+        )}
+
+        {currentTab === 'details' && !isDeleted && isSettled && (
+          <Box
+            sx={{
+              minWidth: 0,
+              '& .MuiPaper-root': { overflowX: 'auto' },
+              '& dt.MuiGrid-item': {
+                flexBasis: '34%',
+                maxWidth: '34%',
+                wordBreak: 'normal',
+              },
+              '& dd.MuiGrid-item': {
+                flexBasis: '66%',
+                maxWidth: '66%',
+              },
+            }}
+          >
+            <KubeObjectDetails key={uid} resource={item} />
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}
