@@ -1420,5 +1420,9 @@
   "Pods could not be read, so pod reasons, node, and restarts may be missing.": "Pods could not be read, so pod reasons, node, and restarts may be missing.",
   "Workload inspector sections": "Workload inspector sections",
   "Options": "Options",
-  "Expand": "Expand"
+  "Expand": "Expand",
+  "More": "More",
+  "Edit YAML": "Edit YAML",
+  "Needs {{ verb }} on {{ resource }} in {{ namespace }}": "Needs {{ verb }} on {{ resource }} in {{ namespace }}",
+  "Needs {{ verb }} on {{ resource }}": "Needs {{ verb }} on {{ resource }}"
 }

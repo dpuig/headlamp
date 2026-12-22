@@ -18,18 +18,29 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import MuiLink from '@mui/material/Link';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
 import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
+import { useQueries } from '@tanstack/react-query';
 import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { getCluster } from '../../lib/cluster';
 import type Pod from '../../lib/k8s/pod';
 import type { Workload, WorkloadHealthCategory } from '../../lib/k8s/Workload';
 import { getWorkloadHealth, type WorkloadHealth } from '../../lib/k8s/workloadHealth';
 import { timeAgo } from '../../lib/util';
+import { useTypedSelector } from '../../redux/hooks';
 import ObjectEventList from '../common/ObjectEventList';
+import DeleteButton from '../common/Resource/DeleteButton';
+import EditButton from '../common/Resource/EditButton';
 import EditorDialog from '../common/Resource/EditorDialog';
 import { LOGGABLE_WORKLOAD_KINDS, WorkloadLogs } from '../common/Resource/LogsButton';
+import { DetailsHeaderActionsContext } from '../common/Resource/MainInfoSection/MainInfoSectionHeader';
+import { isRestartableResource, RestartButton } from '../common/Resource/RestartButton';
+import { isRollbackableResource, RollbackButton } from '../common/Resource/RollbackButton';
+import ScaleButton from '../common/Resource/ScaleButton';
 import { KubeObjectDetails } from '../resourceMap/details/KubeNodeDetails';
 
 const SELECTION_SETTLE_MS = 250;
@@ -164,6 +175,20 @@ function summarizePods(pods?: Pod[]): { node?: string; restarts?: number } {
     }
   }
   return { node, restarts };
+}
+
+function AuthPrefetchSibling({
+  queries,
+}: {
+  queries: Array<{
+    enabled: boolean;
+    queryKey: readonly unknown[];
+    queryFn: () => Promise<any>;
+    retry: boolean;
+  }>;
+}) {
+  useQueries({ queries });
+  return null;
 }
 
 export default function WorkloadInspector({
@@ -311,6 +336,239 @@ export default function WorkloadInspector({
   const isSettled = settledUid === uid;
   const tabPanelId = `workload-inspector-panel-${currentTab}`;
 
+  const canRestart = isRestartableResource(item);
+  const canScale = Boolean((item as { isScalable?: boolean }).isScalable);
+  const canRollback = isRollbackableResource(item);
+
+  const itemClass = item._class?.();
+  const itemName = item.getName?.();
+  const itemNamespace = item.getNamespace?.();
+  const cluster = item.cluster ?? getCluster();
+  const apiName = itemClass?.apiName || `${item.kind.toLowerCase()}s`;
+
+  type AuthKey = 'restart' | 'scale' | 'update' | 'delete';
+  const authChecks = useMemo(() => {
+    const checks: Array<{ key: AuthKey; verb: string; subresource?: string }> = [];
+    if (canRestart) checks.push({ key: 'restart', verb: 'patch' });
+    if (canScale) checks.push({ key: 'scale', verb: 'patch', subresource: 'scale' });
+    // RollbackButton and EditButton both authorize with verb "update", so one SSAR covers both.
+    checks.push({ key: 'update', verb: 'update' });
+    checks.push({ key: 'delete', verb: 'delete' });
+    return checks;
+  }, [canRestart, canScale]);
+
+  const authQueryOptions = useMemo(
+    () =>
+      authChecks.map(({ verb, subresource }) => ({
+        enabled: isSettled && !isDeleted,
+        // Must stay in sync with AuthVisible.tsx's queryKey so React Query deduplicates to one SSAR;
+        // if AuthVisible changes its key shape, authorization checks would run twice.
+        queryKey: [
+          'authVisible',
+          itemName,
+          itemClass?.apiName,
+          itemClass?.apiVersion,
+          verb,
+          subresource,
+          undefined,
+          itemNamespace,
+          cluster,
+        ] as const,
+        queryFn: async () => {
+          try {
+            return await item.getAuthorization(verb, { subresource }, cluster ?? undefined);
+          } catch {
+            // If the authorization check fails, leave the button usable so the server decides.
+            return { status: { allowed: true }, _checkFailed: true };
+          }
+        },
+        retry: false,
+      })),
+    [authChecks, isSettled, isDeleted, itemName, itemClass, itemNamespace, cluster, item]
+  );
+
+  const authResults = useQueries({ queries: authQueryOptions });
+
+  type ActionAuthState = 'pending' | 'allowed' | 'denied';
+  const authStateMap = useMemo(() => {
+    const map: Record<AuthKey, ActionAuthState> = {
+      restart: 'pending',
+      scale: 'pending',
+      update: 'pending',
+      delete: 'pending',
+    };
+    authChecks.forEach((check, idx) => {
+      const res = authResults[idx];
+      if (!isSettled || !res || res.isPending) {
+        map[check.key] = 'pending';
+      } else if (res.data?.status?.allowed === false) {
+        map[check.key] = 'denied';
+      } else {
+        map[check.key] = 'allowed';
+      }
+    });
+    return map;
+  }, [authChecks, authResults, isSettled]);
+
+  const formatRefusalReason = (verb: string, subresource?: string) => {
+    const resource = subresource ? `${apiName}/${subresource}` : apiName;
+    if (itemNamespace) {
+      return t('translation|Needs {{ verb }} on {{ resource }} in {{ namespace }}', {
+        verb,
+        resource,
+        namespace: itemNamespace,
+      });
+    }
+    return t('translation|Needs {{ verb }} on {{ resource }}', { verb, resource });
+  };
+
+  const [moreAnchorEl, setMoreAnchorEl] = useState<HTMLElement | null>(null);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+  const restartHostRef = useRef<HTMLSpanElement | null>(null);
+  const scaleHostRef = useRef<HTMLSpanElement | null>(null);
+  const deleteHostRef = useRef<HTMLSpanElement | null>(null);
+  const editHostRef = useRef<HTMLSpanElement | null>(null);
+  const rollbackHostRef = useRef<HTMLSpanElement | null>(null);
+
+  // Track full-size Activities launched from this inspector (Edit YAML, Expand in Logs)
+  // so closing the Activity returns focus to the button that opened it.
+  const openActivityKey = useTypedSelector(state =>
+    Object.values(state.activity?.activities ?? {})
+      .filter(activity => !activity.minimized)
+      .map(activity => activity.id)
+      .sort()
+      .join('\n')
+  );
+  const prevOpenActivityIdsRef = useRef<Set<string>>(
+    new Set(openActivityKey ? openActivityKey.split('\n') : [])
+  );
+  const pendingActivityFocusRef = useRef<{ el: HTMLElement | null; prefix: string } | null>(null);
+  const trackedActivityFocusRef = useRef<{ activityId: string; el: HTMLElement | null } | null>(
+    null
+  );
+
+  useEffect(() => {
+    const currentIds = new Set(openActivityKey ? openActivityKey.split('\n') : []);
+    const prevIds = prevOpenActivityIdsRef.current;
+
+    const pending = pendingActivityFocusRef.current;
+    if (pending) {
+      const newlyOpened = [...currentIds].find(
+        id => !prevIds.has(id) && id.startsWith(pending.prefix)
+      );
+      if (newlyOpened) {
+        trackedActivityFocusRef.current = { activityId: newlyOpened, el: pending.el };
+        pendingActivityFocusRef.current = null;
+      }
+    }
+
+    const tracked = trackedActivityFocusRef.current;
+    if (tracked && !currentIds.has(tracked.activityId)) {
+      trackedActivityFocusRef.current = null;
+      const target = tracked.el;
+      if (target) {
+        const restoreFocus = () => {
+          if (
+            target.isConnected &&
+            (!document.activeElement ||
+              document.activeElement === document.body ||
+              document.activeElement === document.documentElement)
+          ) {
+            target.focus({ preventScroll: true });
+          }
+        };
+        restoreFocus();
+        window.requestAnimationFrame(restoreFocus);
+      }
+    }
+
+    prevOpenActivityIdsRef.current = currentIds;
+  }, [openActivityKey]);
+
+  useEffect(() => {
+    setMoreAnchorEl(null);
+    pendingActivityFocusRef.current = null;
+    trackedActivityFocusRef.current = null;
+  }, [uid, isDeleted]);
+
+  const triggerHiddenButton = (hostRef: RefObject<HTMLSpanElement | null>) => {
+    hostRef.current?.querySelector<HTMLButtonElement>('button')?.click();
+  };
+
+  const lockIcon = (
+    <svg
+      width="11"
+      height="11"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <rect
+        x="2.25"
+        y="5.5"
+        width="7.5"
+        height="5.25"
+        rx="1"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M4 5.5V4a2 2 0 0 1 4 0v1.5"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+
+  const primaryActions: Array<{
+    key: 'restart' | 'scale' | 'delete';
+    label: string;
+    state: ActionAuthState;
+    reason: string;
+    reasonId: string;
+    destructive?: boolean;
+    onClick: () => void;
+  }> = [];
+
+  if (canRestart) {
+    primaryActions.push({
+      key: 'restart',
+      label: t('translation|Restart'),
+      state: authStateMap.restart,
+      reason: formatRefusalReason('patch'),
+      reasonId: `workload-inspector-reason-restart-${uid}`,
+      onClick: () => triggerHiddenButton(restartHostRef),
+    });
+  }
+  if (canScale) {
+    primaryActions.push({
+      key: 'scale',
+      label: t('translation|Scale'),
+      state: authStateMap.scale,
+      reason: formatRefusalReason('patch', 'scale'),
+      reasonId: `workload-inspector-reason-scale-${uid}`,
+      onClick: () => triggerHiddenButton(scaleHostRef),
+    });
+  }
+  primaryActions.push({
+    key: 'delete',
+    label: t('translation|Delete'),
+    state: authStateMap.delete,
+    reason: formatRefusalReason('delete'),
+    reasonId: `workload-inspector-reason-delete-${uid}`,
+    destructive: true,
+    onClick: () => triggerHiddenButton(deleteHostRef),
+  });
+
+  const deniedPrimaryActions = primaryActions.filter(a => a.state === 'denied');
+  const updateState = authStateMap.update;
+  const updateReason = formatRefusalReason('update');
+  const editReasonId = `workload-inspector-reason-edit-${uid}`;
+  const rollbackReasonId = `workload-inspector-reason-rollback-${uid}`;
+  const moreMenuId = `workload-inspector-more-menu-${uid}`;
+
   return (
     <Box
       component="section"
@@ -318,6 +576,9 @@ export default function WorkloadInspector({
       aria-label={item.metadata.name}
       data-testid="workload-inspector"
       sx={{
+        position: 'relative',
+        zIndex: 0,
+        isolation: 'isolate',
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
@@ -687,6 +948,12 @@ export default function WorkloadInspector({
       >
         {currentTab === 'logs' && !isDeleted && isSettled && (
           <Box
+            onClickCapture={event => {
+              const btn = (event.target as HTMLElement | null)?.closest('button');
+              if (btn) {
+                pendingActivityFocusRef.current = { el: btn, prefix: 'logs-' };
+              }
+            }}
             sx={{
               flex: '1 1 0%',
               minHeight: 320,
@@ -760,6 +1027,10 @@ export default function WorkloadInspector({
                 wordBreak: 'normal',
                 overflowWrap: 'break-word',
               },
+              '& td span': {
+                wordBreak: 'normal !important',
+                overflowWrap: 'break-word',
+              },
               '& th:nth-of-type(5), & td:nth-of-type(5)': {
                 whiteSpace: 'nowrap',
               },
@@ -785,10 +1056,322 @@ export default function WorkloadInspector({
               },
             }}
           >
-            <KubeObjectDetails key={uid} resource={item} />
+            <DetailsHeaderActionsContext.Provider value={{ hideBuiltInActions: true }}>
+              <KubeObjectDetails key={uid} resource={item} />
+            </DetailsHeaderActionsContext.Provider>
           </Box>
         )}
       </Box>
+
+      {/* Sticky single-row action footer (hidden when deleted) */}
+      {!isDeleted && (
+        <Box
+          data-testid="workload-inspector-footer"
+          sx={{
+            flexShrink: 0,
+            px: { xs: 1.5, sm: 2 },
+            py: 1.25,
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            backgroundColor: theme.palette.background.paper,
+            minWidth: 0,
+          }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'nowrap',
+              gap: 0.75,
+              minWidth: 0,
+            }}
+          >
+            {primaryActions.map(action => {
+              const isDenied = action.state === 'denied';
+              const isDisabled = action.state !== 'allowed';
+              return (
+                <Button
+                  key={action.key}
+                  type="button"
+                  size="small"
+                  variant="outlined"
+                  disabled={isDisabled}
+                  aria-describedby={isDenied ? action.reasonId : undefined}
+                  onClick={action.onClick}
+                  sx={{
+                    minWidth: 'auto',
+                    minHeight: 32,
+                    px: 1.125,
+                    py: 0.5,
+                    gap: 0.5,
+                    borderRadius: '2px',
+                    boxShadow: 'none',
+                    fontSize: '0.8125rem',
+                    fontWeight: 500,
+                    lineHeight: 1.2,
+                    textTransform: 'none',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    color: action.destructive
+                      ? theme.palette.error.main
+                      : theme.palette.text.primary,
+                    borderColor: action.destructive
+                      ? theme.palette.error.main
+                      : theme.palette.divider,
+                    backgroundColor: 'transparent',
+                    '&:hover': {
+                      boxShadow: 'none',
+                      backgroundColor: theme.palette.action.hover,
+                      borderColor: action.destructive
+                        ? theme.palette.error.main
+                        : theme.palette.text.secondary,
+                    },
+                    '&.Mui-disabled': {
+                      opacity: 1,
+                      color: theme.palette.text.secondary,
+                      borderStyle: isDenied ? 'dashed' : 'solid',
+                      borderColor: isDenied ? theme.palette.text.secondary : theme.palette.divider,
+                      backgroundColor: isDenied ? theme.palette.action.hover : 'transparent',
+                    },
+                  }}
+                >
+                  {isDenied && lockIcon}
+                  {action.label}
+                </Button>
+              );
+            })}
+
+            <Button
+              ref={moreButtonRef}
+              type="button"
+              size="small"
+              variant="outlined"
+              aria-haspopup="menu"
+              aria-expanded={Boolean(moreAnchorEl)}
+              aria-controls={moreAnchorEl ? moreMenuId : undefined}
+              onClick={e => setMoreAnchorEl(e.currentTarget)}
+              sx={{
+                ml: 'auto',
+                minWidth: 'auto',
+                minHeight: 32,
+                px: 1.125,
+                py: 0.5,
+                gap: 0.5,
+                borderRadius: '2px',
+                boxShadow: 'none',
+                fontSize: '0.8125rem',
+                fontWeight: 500,
+                lineHeight: 1.2,
+                textTransform: 'none',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                color: theme.palette.text.primary,
+                borderColor: theme.palette.divider,
+                backgroundColor: 'transparent',
+                '&:hover': {
+                  boxShadow: 'none',
+                  backgroundColor: theme.palette.action.hover,
+                  borderColor: theme.palette.text.secondary,
+                },
+              }}
+            >
+              {t('translation|More')}
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 10 10"
+                fill="none"
+                aria-hidden="true"
+                style={{ flexShrink: 0 }}
+              >
+                <path
+                  d="M2.25 3.75L5 6.5L7.75 3.75"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </Button>
+          </Box>
+
+          {deniedPrimaryActions.length > 0 && (
+            <Box
+              sx={{
+                mt: 0.75,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 0.25,
+              }}
+            >
+              {deniedPrimaryActions.map(action => (
+                <Box
+                  key={action.key}
+                  id={action.reasonId}
+                  sx={{
+                    fontSize: '0.75rem',
+                    lineHeight: 1.35,
+                    color: theme.palette.text.secondary,
+                  }}
+                >
+                  {`${action.label}: ${action.reason}`}
+                </Box>
+              ))}
+            </Box>
+          )}
+
+          <Menu
+            id={moreMenuId}
+            anchorEl={moreAnchorEl}
+            open={Boolean(moreAnchorEl)}
+            onClose={() => setMoreAnchorEl(null)}
+            anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            slotProps={{
+              paper: {
+                sx: {
+                  borderRadius: '2px',
+                  boxShadow: 'none',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  backgroundColor: theme.palette.background.paper,
+                  minWidth: 220,
+                  maxWidth: 320,
+                },
+              },
+            }}
+          >
+            <MenuItem
+              disabled={updateState !== 'allowed'}
+              aria-describedby={updateState === 'denied' ? editReasonId : undefined}
+              onClick={() => {
+                setMoreAnchorEl(null);
+                pendingActivityFocusRef.current = {
+                  el: moreButtonRef.current,
+                  prefix: 'edit-',
+                };
+                moreButtonRef.current?.focus();
+                triggerHiddenButton(editHostRef);
+              }}
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                py: 0.75,
+                px: 1.5,
+                fontSize: '0.8125rem',
+                color: theme.palette.text.primary,
+                '&.Mui-disabled': {
+                  opacity: 1,
+                  color: theme.palette.text.secondary,
+                  borderLeft: updateState === 'denied' ? '2px dashed' : undefined,
+                  borderColor: updateState === 'denied' ? theme.palette.text.secondary : undefined,
+                  backgroundColor:
+                    updateState === 'denied' ? theme.palette.action.hover : 'transparent',
+                },
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                {updateState === 'denied' && lockIcon}
+                <span>{t('translation|Edit YAML')}</span>
+              </Box>
+              {updateState === 'denied' && (
+                <Box
+                  id={editReasonId}
+                  sx={{
+                    mt: 0.25,
+                    fontSize: '0.75rem',
+                    lineHeight: 1.35,
+                    color: theme.palette.text.secondary,
+                    whiteSpace: 'normal',
+                  }}
+                >
+                  {updateReason}
+                </Box>
+              )}
+            </MenuItem>
+
+            {canRollback && (
+              <MenuItem
+                disabled={updateState !== 'allowed'}
+                aria-describedby={updateState === 'denied' ? rollbackReasonId : undefined}
+                onClick={() => {
+                  setMoreAnchorEl(null);
+                  moreButtonRef.current?.focus();
+                  triggerHiddenButton(rollbackHostRef);
+                }}
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  py: 0.75,
+                  px: 1.5,
+                  fontSize: '0.8125rem',
+                  color: theme.palette.text.primary,
+                  '&.Mui-disabled': {
+                    opacity: 1,
+                    color: theme.palette.text.secondary,
+                    borderLeft: updateState === 'denied' ? '2px dashed' : undefined,
+                    borderColor:
+                      updateState === 'denied' ? theme.palette.text.secondary : undefined,
+                    backgroundColor:
+                      updateState === 'denied' ? theme.palette.action.hover : 'transparent',
+                  },
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                  {updateState === 'denied' && lockIcon}
+                  <span>{t('translation|Rollback')}</span>
+                </Box>
+                {updateState === 'denied' && (
+                  <Box
+                    id={rollbackReasonId}
+                    sx={{
+                      mt: 0.25,
+                      fontSize: '0.75rem',
+                      lineHeight: 1.35,
+                      color: theme.palette.text.secondary,
+                      whiteSpace: 'normal',
+                    }}
+                  >
+                    {updateReason}
+                  </Box>
+                )}
+              </MenuItem>
+            )}
+          </Menu>
+
+          {/* Prime auth queries before hidden AuthVisible mounts so one SSAR runs and check errors stay usable */}
+          {isSettled && (
+            <>
+              <AuthPrefetchSibling key={`auth-${uid}`} queries={authQueryOptions} />
+              <Box key={uid} sx={{ display: 'none' }} aria-hidden="true">
+                {canRestart && (
+                  <span ref={restartHostRef}>
+                    <RestartButton item={item} noRedirect />
+                  </span>
+                )}
+                {canScale && (
+                  <span ref={scaleHostRef}>
+                    <ScaleButton item={item as Parameters<typeof ScaleButton>[0]['item']} />
+                  </span>
+                )}
+                <span ref={deleteHostRef}>
+                  <DeleteButton item={item} noRedirect />
+                </span>
+                <span ref={editHostRef}>
+                  <EditButton item={item} />
+                </span>
+                {canRollback && (
+                  <span ref={rollbackHostRef}>
+                    <RollbackButton item={item} noRedirect />
+                  </span>
+                )}
+              </Box>
+            </>
+          )}
+        </Box>
+      )}
     </Box>
   );
 }

@@ -43,23 +43,31 @@ interface RestartButtonProps {
   item: KubeObject;
   buttonStyle?: ButtonStyle;
   afterConfirm?: () => void;
+  noRedirect?: boolean;
 }
 
 export function RestartButton(props: RestartButtonProps) {
-  const { item, buttonStyle, afterConfirm } = props;
+  const { item, buttonStyle, afterConfirm, noRedirect } = props;
 
   if (!item || !isRestartableResource(item)) {
     return null;
   }
 
-  return <RestartButtonInner item={item} buttonStyle={buttonStyle} afterConfirm={afterConfirm} />;
+  return (
+    <RestartButtonInner
+      item={item}
+      buttonStyle={buttonStyle}
+      afterConfirm={afterConfirm}
+      noRedirect={noRedirect}
+    />
+  );
 }
 
 function RestartButtonInner(
   props: { item: RestartableResource } & Omit<RestartButtonProps, 'item'>
 ) {
   const dispatch: AppDispatch = useDispatch();
-  const { item, buttonStyle, afterConfirm } = props;
+  const { item, buttonStyle, afterConfirm, noRedirect } = props;
   const [openDialog, setOpenDialog] = useState(false);
   const location = useLocation();
   const { t } = useTranslation(['translation']);
@@ -90,8 +98,12 @@ function RestartButtonInner(
         successMessage: t('Restarted {{ itemName }}.', { itemName }),
         errorMessage: t('Failed to restart {{ itemName }}.', { itemName }),
         cancelUrl: location.pathname,
-        startUrl: item.getListLink(),
-        errorUrl: item.getListLink(),
+        ...(noRedirect
+          ? {}
+          : {
+              startUrl: item.getListLink(),
+              errorUrl: item.getListLink(),
+            }),
       })
     );
   }

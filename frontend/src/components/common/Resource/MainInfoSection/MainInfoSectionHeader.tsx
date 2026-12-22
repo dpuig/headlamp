@@ -32,6 +32,10 @@ import EditButton from '../EditButton';
 import { RestartButton } from '../RestartButton';
 import ScaleButton from '../ScaleButton';
 
+export const DetailsHeaderActionsContext = React.createContext<{
+  hideBuiltInActions?: boolean;
+}>({});
+
 export interface MainInfoHeaderProps<T extends KubeObject> {
   resource: T | null;
   headerSection?: ((resource: T | null) => React.ReactNode) | React.ReactNode;
@@ -49,6 +53,7 @@ export interface MainInfoHeaderProps<T extends KubeObject> {
 
 export function MainInfoHeader<T extends KubeObject>(props: MainInfoHeaderProps<T>) {
   const { resource, title, actions = [], headerStyle = 'main', noDefaultActions = false } = props;
+  const { hideBuiltInActions = false } = React.useContext(DetailsHeaderActionsContext);
   const headerActions = useTypedSelector(state => state.actionButtons.headerActions);
   const headerActionsProcessors = useTypedSelector(
     state => state.actionButtons.headerActionsProcessors
@@ -119,7 +124,9 @@ export function MainInfoHeader<T extends KubeObject>(props: MainInfoHeaderProps<
     });
   }
 
-  let actionsProcessed = [...headerActions, ...hAccs, ...defaultActions];
+  let actionsProcessed = hideBuiltInActions
+    ? [...headerActions]
+    : [...headerActions, ...hAccs, ...defaultActions];
   if (headerActionsProcessors.length > 0) {
     for (const headerProcessor of headerActionsProcessors) {
       actionsProcessed = headerProcessor.processor(resource, actionsProcessed);

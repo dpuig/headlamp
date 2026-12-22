@@ -15,14 +15,23 @@
  */
 
 import { ThemeProvider } from '@mui/material/styles';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import CronJob from '../../lib/k8s/cronJob';
+import DaemonSet from '../../lib/k8s/daemonSet';
 import Deployment from '../../lib/k8s/deployment';
+import Job from '../../lib/k8s/job';
 import Pod from '../../lib/k8s/pod';
+import ReplicaSet from '../../lib/k8s/replicaSet';
+import StatefulSet from '../../lib/k8s/statefulSet';
 import type { Workload } from '../../lib/k8s/Workload';
 import type { WorkloadHealth } from '../../lib/k8s/workloadHealth';
 import { createMuiTheme } from '../../lib/themes';
 import { TestContext } from '../../test';
+import { Activity } from '../activity/Activity';
+import ActionsNotifier from '../common/ActionsNotifier';
+import { MainInfoHeader } from '../common/Resource/MainInfoSection/MainInfoSectionHeader';
 import WorkloadInspector from './WorkloadInspector';
 
 const workloadLogsMounts = vi.fn();
@@ -58,6 +67,19 @@ vi.mock('../common/Resource/LogsButton', async () => {
           data-compact={String(Boolean(props.compact))}
         >
           Logs for {props.item.metadata.name}
+          <button
+            type="button"
+            onClick={() =>
+              Activity.launch({
+                id: `logs-${props.item.metadata.uid}`,
+                title: `Logs: ${props.item.metadata.name}`,
+                location: 'full',
+                content: <div>Expanded logs</div>,
+              })
+            }
+          >
+            Expand
+          </button>
         </div>
       );
     },
@@ -138,17 +160,25 @@ function makePod(name: string, ready: boolean, waitingReason?: string) {
   );
 }
 
-function renderInspector(props: React.ComponentProps<typeof WorkloadInspector>) {
+function renderInspector(
+  props: React.ComponentProps<typeof WorkloadInspector>,
+  extraChildren?: React.ReactNode
+) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrap = (p: React.ComponentProps<typeof WorkloadInspector>) => (
-    <TestContext routerMap={{ cluster: 'prod-eu' }} urlPrefix="/c">
-      <ThemeProvider theme={createMuiTheme({ name: 'Test', layout: 'sections' })}>
-        <WorkloadInspector {...p} />
-      </ThemeProvider>
-    </TestContext>
+    <QueryClientProvider client={queryClient}>
+      <TestContext routerMap={{ cluster: 'prod-eu' }} urlPrefix="/c">
+        <ThemeProvider theme={createMuiTheme({ name: 'Test', layout: 'sections' })}>
+          <WorkloadInspector {...p} />
+          {extraChildren}
+        </ThemeProvider>
+      </TestContext>
+    </QueryClientProvider>
   );
   const result = render(wrap(props));
   return {
     ...result,
+    queryClient,
     rerenderWith: (next: React.ComponentProps<typeof WorkloadInspector>) =>
       result.rerender(wrap(next)),
   };
@@ -413,5 +443,402 @@ describe('WorkloadInspector', () => {
       'job-step-starting'
     );
     secondRun.unmount();
+  });
+
+  it('shows the exact footer actions supported by each workload kind and hides the footer when deleted', () => {
+    const cases: Array<{
+      item: Workload;
+      expectedFooter: string[];
+      expectedMore: string[];
+    }> = [
+      {
+        item: makeDeployment('dep-a', 'uid-k1'),
+        expectedFooter: ['Restart', 'Scale', 'Delete', 'More'],
+        expectedMore: ['Edit YAML', 'Rollback'],
+      },
+      {
+        item: new StatefulSet(
+          {
+            kind: 'StatefulSet',
+            metadata: { name: 'sts-a', namespace: 'data', uid: 'uid-k2', creationTimestamp: OLD },
+            spec: { replicas: 3 },
+            status: {},
+          } as any,
+          'prod-eu'
+        ),
+        expectedFooter: ['Restart', 'Scale', 'Delete', 'More'],
+        expectedMore: ['Edit YAML', 'Rollback'],
+      },
+      {
+        item: new DaemonSet(
+          {
+            kind: 'DaemonSet',
+            metadata: { name: 'ds-a', namespace: 'ops', uid: 'uid-k3', creationTimestamp: OLD },
+            spec: {},
+            status: {},
+          } as any,
+          'prod-eu'
+        ),
+        expectedFooter: ['Restart', 'Delete', 'More'],
+        expectedMore: ['Edit YAML', 'Rollback'],
+      },
+      {
+        item: new ReplicaSet(
+          {
+            kind: 'ReplicaSet',
+            metadata: { name: 'rs-a', namespace: 'data', uid: 'uid-k4', creationTimestamp: OLD },
+            spec: { replicas: 2 },
+            status: {},
+          } as any,
+          'prod-eu'
+        ),
+        expectedFooter: ['Scale', 'Delete', 'More'],
+        expectedMore: ['Edit YAML'],
+      },
+      {
+        item: new Job(
+          {
+            kind: 'Job',
+            metadata: { name: 'job-a', namespace: 'data', uid: 'uid-k5', creationTimestamp: OLD },
+            spec: {},
+            status: {},
+          } as any,
+          'prod-eu'
+        ),
+        expectedFooter: ['Delete', 'More'],
+        expectedMore: ['Edit YAML'],
+      },
+      {
+        item: makeCronJob('cj-a', 'uid-k6'),
+        expectedFooter: ['Delete', 'More'],
+        expectedMore: ['Edit YAML'],
+      },
+    ];
+
+    for (const c of cases) {
+      c.item.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+      const view = renderInspector({
+        item: c.item,
+        health: { category: 'healthy' },
+        onClose: vi.fn(),
+      });
+
+      const footer = screen.getByTestId('workload-inspector-footer');
+      const buttonLabels = within(footer)
+        .getAllByRole('button')
+        .map(b => b.textContent?.trim());
+      expect(buttonLabels).toEqual(c.expectedFooter);
+
+      fireEvent.click(within(footer).getByRole('button', { name: /More/i }));
+      const menu = screen.getByRole('menu');
+      const menuLabels = within(menu)
+        .getAllByRole('menuitem')
+        .map(m => m.textContent?.trim());
+      expect(menuLabels).toEqual(c.expectedMore);
+
+      view.unmount();
+    }
+
+    // Deleted item has no footer
+    const deletedDep = makeDeployment('gone', 'uid-gone');
+    const deletedView = renderInspector({
+      item: deletedDep,
+      health: { category: 'failed' },
+      isDeleted: true,
+      onClose: vi.fn(),
+    });
+    expect(screen.queryByTestId('workload-inspector-footer')).not.toBeInTheDocument();
+    deletedView.unmount();
+  });
+
+  it('Restart from the inspector opens confirmation dialog and keeps location unchanged after confirm', async () => {
+    vi.useRealTimers();
+    const dep = makeDeployment('api', 'uid-restart');
+    dep.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+    dep.patch = vi.fn(async () => ({}));
+
+    function LocationReadout() {
+      const loc = useLocation();
+      return <div data-testid="current-path">{loc.pathname}</div>;
+    }
+
+    renderInspector(
+      {
+        item: dep,
+        health: { category: 'healthy', ready: 2, total: 2 },
+        onClose: vi.fn(),
+      },
+      <>
+        <ActionsNotifier />
+        <LocationReadout />
+      </>
+    );
+
+    const beforePath = screen.getByTestId('current-path').textContent;
+    const footer = screen.getByTestId('workload-inspector-footer');
+    const restartBtn = within(footer).getByRole('button', { name: 'Restart' });
+    await waitFor(() => expect(restartBtn).toBeEnabled(), { timeout: 2000 });
+
+    fireEvent.click(restartBtn);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Are you sure you want to restart api/i)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByTestId('confirm-button'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('current-path').textContent).toBe(beforePath);
+  });
+
+  it('disables a refused verb with aria-describedby reason text and keeps check errors usable', async () => {
+    vi.useRealTimers();
+    const dep = makeDeployment('web', 'uid-refused');
+    dep.getAuthorization = vi.fn(async (verb: string, opts?: { subresource?: string }) => {
+      if (verb === 'patch' && !opts?.subresource) {
+        return { status: { allowed: false, reason: 'RBAC denied' } };
+      }
+      if (verb === 'update') {
+        return { status: { allowed: false, reason: 'RBAC denied' } };
+      }
+      if (verb === 'delete') {
+        throw new Error('SSAR 500');
+      }
+      return { status: { allowed: true, reason: '' } };
+    });
+
+    renderInspector({
+      item: dep,
+      health: { category: 'healthy', ready: 2, total: 2 },
+      onClose: vi.fn(),
+    });
+
+    const footer = screen.getByTestId('workload-inspector-footer');
+    const restartBtn = within(footer).getByRole('button', { name: 'Restart' });
+    const scaleBtn = within(footer).getByRole('button', { name: 'Scale' });
+    const deleteBtn = within(footer).getByRole('button', { name: 'Delete' });
+
+    await waitFor(() => expect(scaleBtn).toBeEnabled(), { timeout: 2000 });
+
+    // Refused verb: disabled + aria-describedby pointing at reason text
+    expect(restartBtn).toBeDisabled();
+    const describedById = restartBtn.getAttribute('aria-describedby');
+    expect(describedById).toBeTruthy();
+    const reasonEl = document.getElementById(describedById!);
+    expect(reasonEl?.textContent).toMatch(/Needs patch on deployments in data/i);
+
+    // Check failure: button stays usable AND opens the real delete dialog so the server decides
+    expect(deleteBtn).toBeEnabled();
+    fireEvent.click(deleteBtn);
+    const deleteDialog = await screen.findByRole('dialog');
+    expect(
+      within(deleteDialog).getByText(/Are you sure you want to delete item web/i)
+    ).toBeInTheDocument();
+    fireEvent.click(within(deleteDialog).getByRole('button', { name: /Cancel/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Refused verb inside More menu: disabled + aria-describedby pointing at reason text
+    fireEvent.click(within(footer).getByRole('button', { name: /More/i }));
+    const editItem = screen.getByRole('menuitem', { name: /Edit YAML/i });
+    expect(editItem).toHaveAttribute('aria-disabled', 'true');
+    const editDescribedId = editItem.getAttribute('aria-describedby');
+    expect(editDescribedId).toBeTruthy();
+    expect(document.getElementById(editDescribedId!)?.textContent).toMatch(
+      /Needs update on deployments in data/i
+    );
+  });
+
+  it('sends no authorization checks while moving quickly through ten items, and one set for the last item', async () => {
+    const authSpies: Array<ReturnType<typeof vi.fn>> = [];
+    const makeCheckedDep = (i: number) => {
+      const dep = makeDeployment(`fast-${i}`, `uid-fast-${i}`);
+      const spy = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+      dep.getAuthorization = spy;
+      authSpies.push(spy);
+      return dep;
+    };
+
+    const { rerenderWith } = renderInspector({
+      item: makeCheckedDep(0),
+      health: { category: 'healthy', ready: 1, total: 1 },
+      onClose: vi.fn(),
+    });
+
+    for (let i = 1; i < 10; i++) {
+      act(() => {
+        vi.advanceTimersByTime(50);
+      });
+      rerenderWith({
+        item: makeCheckedDep(i),
+        health: { category: 'healthy', ready: 1, total: 1 },
+        onClose: vi.fn(),
+      });
+    }
+
+    for (let i = 0; i < 10; i++) {
+      expect(authSpies[i]).toHaveBeenCalledTimes(0);
+    }
+
+    await act(async () => {
+      vi.advanceTimersByTime(250);
+      await Promise.resolve();
+    });
+
+    for (let i = 0; i < 9; i++) {
+      expect(authSpies[i]).toHaveBeenCalledTimes(0);
+    }
+    // 4 unique checks for Deployment: patch, patch/scale, update, delete (once each)
+    expect(authSpies[9]).toHaveBeenCalledTimes(4);
+  });
+
+  it('hides built-in header actions in the inspector Details tab while keeping them on the full details page', async () => {
+    vi.useRealTimers();
+    const dep = makeDeployment('web', 'uid-header-check');
+    dep.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+
+    // 1. Full details page (no inspector context): MainInfoHeader shows built-in action buttons
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const theme = createMuiTheme({ name: 'Test', layout: 'sections' });
+    const fullPage = render(
+      <QueryClientProvider client={queryClient}>
+        <TestContext routerMap={{ cluster: 'prod-eu' }} urlPrefix="/c">
+          <ThemeProvider theme={theme}>
+            <MainInfoHeader
+              resource={dep}
+              actions={[
+                <button key="custom-built-in" type="button">
+                  Logs
+                </button>,
+              ]}
+            />
+          </ThemeProvider>
+        </TestContext>
+      </QueryClientProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Restart' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    });
+    fullPage.unmount();
+
+    // 2. Inside WorkloadInspector Details tab: MainInfoHeader renders no built-in action buttons
+    const { DetailsHeaderActionsContext } = await import(
+      '../common/Resource/MainInfoSection/MainInfoSectionHeader'
+    );
+    const inInspector = render(
+      <QueryClientProvider client={queryClient}>
+        <TestContext routerMap={{ cluster: 'prod-eu' }} urlPrefix="/c">
+          <ThemeProvider theme={theme}>
+            <DetailsHeaderActionsContext.Provider value={{ hideBuiltInActions: true }}>
+              <MainInfoHeader
+                resource={dep}
+                actions={[
+                  <button key="custom-built-in" type="button">
+                    Logs
+                  </button>,
+                ]}
+              />
+            </DetailsHeaderActionsContext.Provider>
+          </ThemeProvider>
+        </TestContext>
+      </QueryClientProvider>
+    );
+    expect(screen.queryByRole('button', { name: 'Restart' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Logs' })).not.toBeInTheDocument();
+    inInspector.unmount();
+  });
+
+  it('isolates its stacking context at z-index 0 so full-size Activities paint above Details, Logs, and YAML', () => {
+    const dep = makeDeployment('api', 'uid-stacking');
+    dep.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+
+    renderInspector({
+      item: dep,
+      health: { category: 'healthy', ready: 2, total: 2 },
+      onClose: vi.fn(),
+    });
+
+    const inspector = screen.getByTestId('workload-inspector');
+    const style = window.getComputedStyle(inspector);
+    expect(style.isolation).toBe('isolate');
+    expect(style.position).toBe('relative');
+    expect(style.zIndex).toBe('0');
+  });
+
+  it('returns focus to More after closing the Edit YAML full-size Activity', async () => {
+    vi.useRealTimers();
+    Activity.reset();
+    try {
+      const dep = makeDeployment('api', 'uid-edit-focus');
+      dep.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+
+      renderInspector({
+        item: dep,
+        health: { category: 'healthy', ready: 2, total: 2 },
+        onClose: vi.fn(),
+      });
+
+      const footer = screen.getByTestId('workload-inspector-footer');
+      const moreBtn = within(footer).getByRole('button', { name: /More/i });
+      await waitFor(
+        () => expect(within(footer).getByRole('button', { name: 'Restart' })).toBeEnabled(),
+        { timeout: 2000 }
+      );
+
+      fireEvent.click(moreBtn);
+      const editItem = await screen.findByRole('menuitem', { name: /Edit YAML/i });
+      fireEvent.click(editItem);
+
+      // Simulate EditButton launching the full-size edit Activity after fetching latest resource
+      act(() => {
+        Activity.launch({
+          id: 'edit-uid-edit-focus',
+          title: 'Edit: api',
+          location: 'full',
+          content: <div>Editor</div>,
+        });
+      });
+
+      // Focus moves out of the inspector (e.g. into the editor, then falls to body on close)
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      expect(document.activeElement).not.toBe(moreBtn);
+
+      act(() => {
+        Activity.close('edit-uid-edit-focus');
+      });
+
+      await waitFor(() => expect(document.activeElement).toBe(moreBtn));
+    } finally {
+      Activity.reset();
+    }
+  });
+
+  it('returns focus to Expand after closing the expanded Logs full-size Activity', async () => {
+    vi.useRealTimers();
+    Activity.reset();
+    try {
+      const dep = makeDeployment('crasher', 'uid-expand-focus');
+      dep.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+
+      renderInspector({
+        item: dep,
+        health: { category: 'failed', ready: 0, total: 1, reason: 'CrashLoopBackOff' },
+        pods: [makePod('crasher-1', false, 'CrashLoopBackOff')],
+        onClose: vi.fn(),
+      });
+
+      const expandBtn = await screen.findByRole('button', { name: 'Expand' }, { timeout: 2000 });
+      fireEvent.click(expandBtn);
+
+      // Focus moves out of the inspector while expanded Logs Activity is open
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      expect(document.activeElement).not.toBe(expandBtn);
+
+      act(() => {
+        Activity.close('logs-uid-expand-focus');
+      });
+
+      await waitFor(() => expect(document.activeElement).toBe(expandBtn));
+    } finally {
+      Activity.reset();
+    }
   });
 });

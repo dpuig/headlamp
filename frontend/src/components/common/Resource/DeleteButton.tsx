@@ -49,13 +49,14 @@ interface DeleteButtonProps {
   options?: CallbackActionOptions;
   buttonStyle?: ButtonStyle;
   afterConfirm?: () => void;
+  noRedirect?: boolean;
 }
 
 export default function DeleteButton(props: DeleteButtonProps) {
   const dispatch: AppDispatch = useDispatch();
   const settingsObj = useSettings();
 
-  const { item, options, buttonStyle, afterConfirm } = props;
+  const { item, options, buttonStyle, afterConfirm, noRedirect } = props;
   const [openAlert, setOpenAlert] = React.useState(false);
   const [forceDelete, setForceDelete] = React.useState(false);
   // For protected (system) namespaces the user must type the name to confirm deletion.
@@ -111,14 +112,18 @@ export default function DeleteButton(props: DeleteButtonProps) {
               ? t('Error evicting pod {{ itemName }}.', { itemName })
               : t('Error deleting item {{ itemName }}.', { itemName }),
             cancelUrl: location.pathname,
-            startUrl: item!.getListLink(),
-            errorUrl: item!.getListLink(),
+            ...(noRedirect
+              ? {}
+              : {
+                  startUrl: item!.getListLink(),
+                  errorUrl: item!.getListLink(),
+                }),
             ...options,
           })
         );
     },
     // eslint-disable-next-line
-    [item, forceDelete, action]
+    [item, forceDelete, action, noRedirect]
   );
 
   if (!item) {
