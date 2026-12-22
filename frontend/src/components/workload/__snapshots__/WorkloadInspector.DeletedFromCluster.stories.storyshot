@@ -1,0 +1,342 @@
+<body>
+  <div>
+    <div
+      class="MuiBox-root css-1r97f1m"
+    >
+      <section
+        aria-label="crasher"
+        class="MuiBox-root css-av4vu7"
+        data-testid="workload-inspector"
+        role="region"
+      >
+        <div
+          class="MuiBox-root css-x8tub3"
+        >
+          <div
+            class="MuiBox-root css-1hda0lq"
+          >
+            <div
+              class="MuiBox-root css-dyvbjb"
+            >
+              <span
+                class="MuiTypography-root MuiTypography-body1 css-d0eu3q-MuiTypography-root"
+              >
+                Deployment
+              </span>
+            </div>
+            <div
+              class="MuiBox-root css-u6zh8m"
+            >
+              <button
+                aria-label="Close"
+                class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-v66g59-MuiButtonBase-root-MuiIconButton-root"
+                tabindex="0"
+                type="button"
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="none"
+                  height="14"
+                  viewBox="0 0 14 14"
+                  width="14"
+                >
+                  <path
+                    d="M3 3L11 11M11 3L3 11"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-width="1.5"
+                  />
+                </svg>
+                <span
+                  class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                />
+              </button>
+            </div>
+          </div>
+          <h2
+            class="MuiBox-root css-11y0myt"
+            tabindex="-1"
+          >
+            crasher
+          </h2>
+          <div
+            class="MuiBox-root css-4hdgd6"
+          >
+            <svg
+              aria-hidden="true"
+              height="10"
+              style="flex-shrink: 0;"
+              viewBox="0 0 10 10"
+              width="10"
+            >
+              <polygon
+                fill="currentColor"
+                points="5,1 9,5 5,9 1,5"
+              />
+            </svg>
+            <span
+              class="MuiBox-root css-0"
+            >
+              Deleted from cluster
+            </span>
+          </div>
+          <div
+            class="MuiBox-root css-sixwf7"
+            role="status"
+          >
+            This workload was removed from the cluster. Last known details stay open until you choose another item or close.
+          </div>
+          <div
+            class="MuiBox-root css-1jojfku"
+          >
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Namespace
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                data
+              </div>
+            </div>
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Node
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                worker-02
+              </div>
+            </div>
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Restarts
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                5
+              </div>
+            </div>
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Age
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                90d
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          aria-label="Workload inspector sections"
+          class="MuiBox-root css-bhv3z1"
+          role="tablist"
+        >
+          <button
+            aria-controls="workload-inspector-panel-logs"
+            aria-selected="false"
+            class="MuiBox-root css-1nkjmgi"
+            disabled=""
+            id="workload-inspector-tab-logs"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            Logs
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-yaml"
+            aria-selected="true"
+            class="MuiBox-root css-14jzgf"
+            id="workload-inspector-tab-yaml"
+            role="tab"
+            tabindex="0"
+            type="button"
+          >
+            YAML
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-events"
+            aria-selected="false"
+            class="MuiBox-root css-1nkjmgi"
+            disabled=""
+            id="workload-inspector-tab-events"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            Events
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-details"
+            aria-selected="false"
+            class="MuiBox-root css-1nkjmgi"
+            disabled=""
+            id="workload-inspector-tab-details"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            Details
+          </button>
+        </div>
+        <div
+          aria-labelledby="workload-inspector-tab-yaml"
+          class="MuiBox-root css-pl7vft"
+          id="workload-inspector-panel-yaml"
+          role="tabpanel"
+        >
+          <div
+            class="MuiBox-root css-6cdw9h"
+          >
+            <div
+              class="MuiDialogContent-root css-v6n4xk-MuiDialogContent-root"
+            >
+              <div
+                class="MuiBox-root css-1jpm9pd"
+              >
+                <div
+                  class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1xu1mzw-MuiGrid-root"
+                >
+                  <div
+                    class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                  />
+                  <div
+                    class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                  >
+                    <div
+                      class="MuiFormGroup-root MuiFormGroup-row css-qfz70r-MuiFormGroup-root"
+                    >
+                      <label
+                        class="MuiFormControlLabel-root MuiFormControlLabel-labelPlacementEnd css-j204z7-MuiFormControlLabel-root"
+                      >
+                        <span
+                          class="MuiSwitch-root MuiSwitch-sizeMedium css-julti5-MuiSwitch-root"
+                        >
+                          <span
+                            class="MuiButtonBase-root MuiSwitch-switchBase MuiSwitch-colorPrimary Mui-checked PrivateSwitchBase-root MuiSwitch-switchBase MuiSwitch-colorPrimary Mui-checked Mui-checked css-po6g13-MuiButtonBase-root-MuiSwitchBase-root-MuiSwitch-switchBase"
+                          >
+                            <input
+                              checked=""
+                              class="PrivateSwitchBase-input MuiSwitch-input css-1p3z7et-MuiSwitchBase-root"
+                              name="hideManagedFields"
+                              type="checkbox"
+                            />
+                            <span
+                              class="MuiSwitch-thumb css-jsexje-MuiSwitch-thumb"
+                            />
+                            <span
+                              class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                            />
+                          </span>
+                          <span
+                            class="MuiSwitch-track css-1yjjitx-MuiSwitch-track"
+                          />
+                        </span>
+                        <span
+                          class="MuiTypography-root MuiTypography-body1 MuiFormControlLabel-label css-1ezega9-MuiTypography-root"
+                        >
+                          Hide Managed Fields
+                        </span>
+                      </label>
+                      <label
+                        class="MuiFormControlLabel-root MuiFormControlLabel-labelPlacementEnd css-j204z7-MuiFormControlLabel-root"
+                      >
+                        <span
+                          class="MuiSwitch-root MuiSwitch-sizeMedium css-julti5-MuiSwitch-root"
+                        >
+                          <span
+                            class="MuiButtonBase-root MuiSwitch-switchBase MuiSwitch-colorPrimary PrivateSwitchBase-root MuiSwitch-switchBase MuiSwitch-colorPrimary css-po6g13-MuiButtonBase-root-MuiSwitchBase-root-MuiSwitch-switchBase"
+                          >
+                            <input
+                              class="PrivateSwitchBase-input MuiSwitch-input css-1p3z7et-MuiSwitchBase-root"
+                              name="useSimpleEditor"
+                              type="checkbox"
+                            />
+                            <span
+                              class="MuiSwitch-thumb css-jsexje-MuiSwitch-thumb"
+                            />
+                            <span
+                              class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                            />
+                          </span>
+                          <span
+                            class="MuiSwitch-track css-1yjjitx-MuiSwitch-track"
+                          />
+                        </span>
+                        <span
+                          class="MuiTypography-root MuiTypography-body1 MuiFormControlLabel-label css-1ezega9-MuiTypography-root"
+                        >
+                          Use minimal editor
+                        </span>
+                      </label>
+                      <button
+                        class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-disableElevation MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-disableElevation css-gn8fa3-MuiButtonBase-root-MuiButton-root"
+                        tabindex="0"
+                        type="button"
+                      >
+                        Upload File/URL
+                        <span
+                          class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                class="MuiBox-root css-10klw3m"
+              >
+                <div
+                  class="mock-monaco-editor"
+                />
+              </div>
+            </div>
+            <div
+              class="MuiDialogActions-root MuiDialogActions-spacing css-knqc4i-MuiDialogActions-root"
+            >
+              <div
+                style="flex: 1 0 0px;"
+              />
+              <div
+                style="flex: 1 0 0px;"
+              />
+              <button
+                aria-controls="editor-textarea-id"
+                class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedSecondary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorSecondary MuiButton-disableElevation MuiButton-root MuiButton-contained MuiButton-containedSecondary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorSecondary MuiButton-disableElevation css-14f6w6s-MuiButtonBase-root-MuiButton-root"
+                tabindex="0"
+                type="button"
+              >
+                Close
+                <span
+                  class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                />
+              </button>
+            </div>
+            <div />
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>

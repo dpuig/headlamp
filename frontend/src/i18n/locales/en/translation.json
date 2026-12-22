@@ -1411,5 +1411,14 @@
   "{{ count }} starting_other": "{{ count }} starting",
   "Owned ReplicaSets & Jobs hidden": "Owned ReplicaSets & Jobs hidden",
   "Could not read {{ kinds }} ({{ reason }}). Table results are incomplete.": "Could not read {{ kinds }} ({{ reason }}). Table results are incomplete.",
-  "Reasons can be missing because Pods could not be read.": "Reasons can be missing because Pods could not be read."
+  "Reasons can be missing because Pods could not be read.": "Reasons can be missing because Pods could not be read.",
+  "Focus Workload Inspector": "Focus Workload Inspector",
+  "Move focus between the workloads list and inspector": "Move focus between the workloads list and inspector",
+  "Open full page": "Open full page",
+  "Deleted from cluster": "Deleted from cluster",
+  "This workload was removed from the cluster. Last known details stay open until you choose another item or close.": "This workload was removed from the cluster. Last known details stay open until you choose another item or close.",
+  "Pods could not be read, so pod reasons, node, and restarts may be missing.": "Pods could not be read, so pod reasons, node, and restarts may be missing.",
+  "Workload inspector sections": "Workload inspector sections",
+  "Options": "Options",
+  "Expand": "Expand"
 }

@@ -1,0 +1,273 @@
+<body>
+  <div>
+    <div
+      class="MuiBox-root css-1r97f1m"
+    >
+      <section
+        aria-label="checkout-worker"
+        class="MuiBox-root css-av4vu7"
+        data-testid="workload-inspector"
+        role="region"
+      >
+        <div
+          class="MuiBox-root css-x8tub3"
+        >
+          <div
+            class="MuiBox-root css-1hda0lq"
+          >
+            <div
+              class="MuiBox-root css-dyvbjb"
+            >
+              <span
+                class="MuiTypography-root MuiTypography-body1 css-d0eu3q-MuiTypography-root"
+              >
+                Deployment
+              </span>
+            </div>
+            <div
+              class="MuiBox-root css-u6zh8m"
+            >
+              <a
+                class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-xv13yu-MuiTypography-root-MuiLink-root"
+                href="/c/prod-eu/deployments/shop/checkout-worker"
+              >
+                Open full page
+                <svg
+                  aria-hidden="true"
+                  fill="none"
+                  height="11"
+                  style="flex-shrink: 0;"
+                  viewBox="0 0 12 12"
+                  width="11"
+                >
+                  <path
+                    d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.3"
+                  />
+                </svg>
+              </a>
+              <button
+                aria-label="Close"
+                class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-v66g59-MuiButtonBase-root-MuiIconButton-root"
+                tabindex="0"
+                type="button"
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="none"
+                  height="14"
+                  viewBox="0 0 14 14"
+                  width="14"
+                >
+                  <path
+                    d="M3 3L11 11M11 3L3 11"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-width="1.5"
+                  />
+                </svg>
+                <span
+                  class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                />
+              </button>
+            </div>
+          </div>
+          <h2
+            class="MuiBox-root css-11y0myt"
+            tabindex="-1"
+          >
+            checkout-worker
+          </h2>
+          <div
+            class="MuiBox-root css-b5sdwt"
+          >
+            <svg
+              aria-hidden="true"
+              height="10"
+              style="flex-shrink: 0;"
+              viewBox="0 0 10 10"
+              width="10"
+            >
+              <circle
+                cx="5"
+                cy="5"
+                fill="none"
+                r="4"
+                stroke="currentColor"
+                stroke-dasharray="2.2 1.8"
+                stroke-width="1.25"
+              />
+            </svg>
+            <span
+              class="MuiBox-root css-0"
+            >
+              0/2
+            </span>
+            <span
+              class="MuiBox-root css-0"
+            >
+              Starting
+            </span>
+          </div>
+          <div
+            class="MuiBox-root css-1jojfku"
+          >
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Namespace
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                shop
+              </div>
+            </div>
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Age
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                90d
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          aria-label="Workload inspector sections"
+          class="MuiBox-root css-bhv3z1"
+          role="tablist"
+        >
+          <button
+            aria-controls="workload-inspector-panel-logs"
+            aria-selected="false"
+            class="MuiBox-root css-1nfdzr0"
+            id="workload-inspector-tab-logs"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            Logs
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-yaml"
+            aria-selected="false"
+            class="MuiBox-root css-1nfdzr0"
+            id="workload-inspector-tab-yaml"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            YAML
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-events"
+            aria-selected="true"
+            class="MuiBox-root css-14jzgf"
+            id="workload-inspector-tab-events"
+            role="tab"
+            tabindex="0"
+            type="button"
+          >
+            Events
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-details"
+            aria-selected="false"
+            class="MuiBox-root css-1nfdzr0"
+            id="workload-inspector-tab-details"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            Details
+          </button>
+        </div>
+        <div
+          aria-labelledby="workload-inspector-tab-events"
+          class="MuiBox-root css-pl7vft"
+          id="workload-inspector-panel-events"
+          role="tabpanel"
+        >
+          <div
+            class="MuiBox-root css-1chtrug"
+          >
+            <div
+              class="MuiBox-root css-j1fy4m"
+            >
+              <div
+                class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+              >
+                <div
+                  class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-70qvj9"
+                  >
+                    <h2
+                      class="MuiTypography-root MuiTypography-h2 MuiTypography-noWrap css-m5vcfd-MuiTypography-root"
+                    >
+                      Events
+                    </h2>
+                    <div
+                      class="MuiBox-root css-ldp2l3"
+                    >
+                      <button
+                        aria-label="Events lifetime information"
+                        class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-ai5t7w-MuiButtonBase-root-MuiIconButton-root"
+                        data-mui-internal-clone-element="true"
+                        tabindex="0"
+                        type="button"
+                      >
+                        <span
+                          class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                class="MuiBox-root css-1txv3mw"
+              >
+                <div
+                  aria-atomic="true"
+                  aria-live="polite"
+                  class="MuiBox-root css-ty8jgw"
+                  role="status"
+                >
+                  No data to be shown.
+                </div>
+                <div
+                  class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded css-1guobrs-MuiPaper-root"
+                >
+                  <div
+                    class="MuiBox-root css-19midj6"
+                  >
+                    <p
+                      class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+                    >
+                      No data to be shown.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>

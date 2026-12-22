@@ -121,6 +121,13 @@ describe('shortcutsSlice', () => {
       expect(DEFAULT_SHORTCUTS.LOG_VIEWER_SEARCH.category).toBe('search');
     });
 
+    it('should have WORKLOAD_INSPECTOR_FOCUS shortcut with i,f6 default', () => {
+      expect(DEFAULT_SHORTCUTS.WORKLOAD_INSPECTOR_FOCUS).toBeDefined();
+      expect(DEFAULT_SHORTCUTS.WORKLOAD_INSPECTOR_FOCUS.key).toBe('i,f6');
+      expect(DEFAULT_SHORTCUTS.WORKLOAD_INSPECTOR_FOCUS.defaultKey).toBe('i,f6');
+      expect(DEFAULT_SHORTCUTS.WORKLOAD_INSPECTOR_FOCUS.category).toBe('navigation');
+    });
+
     it('should have all shortcuts with required properties', () => {
       Object.values(DEFAULT_SHORTCUTS).forEach(shortcut => {
         expect(shortcut.id).toBeDefined();

@@ -1348,4 +1348,71 @@ describe('LogsButton', () => {
     // (default was ['error', 'warn', 'info'], so unchecking INFO leaves ['error', 'warn'])
     expect(result.current[0]).toEqual(['error', 'warn']);
   });
+
+  it('WorkloadLogs without new props starts with All Pods and all controls; initialPodName and compact adapt cleanly', async () => {
+    const podA = {
+      ...mockPodData,
+      metadata: { ...mockPodData.metadata, name: 'pod-healthy', uid: 'uid-a' },
+    };
+    const podB = {
+      ...mockPodData,
+      metadata: { ...mockPodData.metadata, name: 'pod-failing', uid: 'uid-b' },
+    };
+    mockClusterFetch.mockResolvedValue({
+      json: async () => ({ items: [podA, podB] }),
+    });
+    const getLogsMock = vi.fn(() => () => {});
+    Pod.prototype.getLogs = getLogsMock;
+
+    // 1. Default (without new props): starts with All Pods and exposes all existing controls
+    const defaultView = render(
+      <TestContext>
+        <WorkloadLogs item={new Deployment(deploymentData as any)} />
+      </TestContext>
+    );
+
+    await waitFor(() => expect(getLogsMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('All Pods')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Select Pod' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Container' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Lines' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Since' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Severity' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Show previous')).toBeInTheDocument();
+    expect(screen.getByLabelText('Timestamps')).toBeInTheDocument();
+    expect(screen.getByLabelText('Follow')).toBeInTheDocument();
+    defaultView.unmount();
+
+    // 2. With initialPodName and compact: starts on pod-failing, hides extra controls behind Options, has Expand
+    getLogsMock.mockClear();
+    mockActivityLaunch.mockClear();
+
+    render(
+      <TestContext>
+        <WorkloadLogs
+          item={new Deployment(deploymentData as any)}
+          initialPodName="pod-failing"
+          compact
+        />
+      </TestContext>
+    );
+
+    await waitFor(() => expect(getLogsMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('pod-failing')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Severity' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Show previous')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Timestamps')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Follow')).not.toBeInTheDocument();
+
+    // Expand calls launchWorkloadLogs -> Activity.launch
+    const expandBtn = screen.getByRole('button', { name: /Expand/i });
+    fireEvent.click(expandBtn);
+    expect(mockActivityLaunch).toHaveBeenCalledTimes(1);
+
+    // Options button reveals Lines, Since, Timestamps, Follow
+    const optionsBtn = screen.getByRole('button', { name: /Options/i });
+    fireEvent.click(optionsBtn);
+    expect(screen.getByLabelText('Timestamps')).toBeInTheDocument();
+    expect(screen.getByLabelText('Follow')).toBeInTheDocument();
+  });
 });

@@ -187,7 +187,7 @@ export function LogViewer(props: LogViewerProps) {
     xtermRef.current?.write(getJointLogs());
 
     const pageResizeHandler = () => {
-      fitAddonRef.current!.fit();
+      fitAddonRef.current?.fit();
       console.debug('resize');
     };
     window.addEventListener('resize', pageResizeHandler);
@@ -200,6 +200,22 @@ export function LogViewer(props: LogViewerProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [terminalContainerRef, xtermRef.current]);
+
+  const prevShowReconnectRef = React.useRef(showReconnectButton);
+  React.useEffect(() => {
+    if (prevShowReconnectRef.current === showReconnectButton) {
+      return;
+    }
+    prevShowReconnectRef.current = showReconnectButton;
+    if (
+      xtermRef.current &&
+      terminalContainerRef &&
+      terminalContainerRef.clientWidth > 0 &&
+      terminalContainerRef.clientHeight > 0
+    ) {
+      fitAddonRef.current?.fit();
+    }
+  }, [showReconnectButton, terminalContainerRef]);
 
   React.useEffect(() => {
     if (xtermRef.current) {
