@@ -956,6 +956,29 @@ describe('WorkloadList', () => {
       expect(screen.queryByRole('region', { name: 'alpha-api' })).not.toBeInTheDocument();
     });
 
+    it('Escape with an open action dialog closes the dialog and leaves the inspector open', async () => {
+      const { depA } = makeThreeDeps();
+      depA.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+      const sources = buildSources({
+        Deployment: makeList({ 'prod-eu': { items: [depA] } }),
+      });
+
+      renderWithTabs(sources);
+      fireEvent.click(screen.getByRole('link', { name: 'alpha-api' }));
+      const region = screen.getByRole('region', { name: 'alpha-api' });
+      const footer = within(region).getByTestId('workload-inspector-footer');
+      const restartBtn = within(footer).getByRole('button', { name: 'Restart' });
+
+      await waitFor(() => expect(restartBtn).toBeEnabled(), { timeout: 2000 });
+      fireEvent.click(restartBtn);
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toBeInTheDocument();
+
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByRole('region', { name: 'alpha-api' })).toBeInTheDocument();
+    });
+
     it('moves focus into the inspector heading under 1280 px when opening via Enter and returns it on Escape', () => {
       mockViewportWidth(false);
 

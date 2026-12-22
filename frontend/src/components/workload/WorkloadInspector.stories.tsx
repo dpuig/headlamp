@@ -190,3 +190,41 @@ PodsUnreadable.args = {
   podsWereRead: false,
   onClose: () => {},
 };
+
+export const ViewOnly = Template.bind({});
+ViewOnly.args = {
+  item: healthyDep,
+  health: { category: 'healthy', ready: 4, total: 4 },
+  pods: [],
+  podsWereRead: true,
+  onClose: () => {},
+};
+ViewOnly.parameters = {
+  msw: {
+    handlers: {
+      story: [
+        http.get('*/api/v1/namespaces/:namespace/pods', () =>
+          HttpResponse.json({ kind: 'PodList', items: [], metadata: {} })
+        ),
+        http.get('*/api/v1/namespaces/:namespace/events', () =>
+          HttpResponse.json({ kind: 'EventList', items: [], metadata: {} })
+        ),
+        http.get('*/apis/apps/v1/namespaces/:namespace/deployments/:name', () =>
+          HttpResponse.json(healthyDep.jsonData)
+        ),
+        http.get('*/apis/apps/v1/namespaces/:namespace/replicasets', () =>
+          HttpResponse.json({ kind: 'ReplicaSetList', items: [], metadata: {} })
+        ),
+        http.get('*/apis/metrics.k8s.io/v1beta1/namespaces/:namespace/pods', () =>
+          HttpResponse.json({ kind: 'PodMetricsList', items: [], metadata: {} })
+        ),
+        http.post('*/apis/authorization.k8s.io/v1/selfsubjectaccessreviews', () =>
+          HttpResponse.json({
+            kind: 'SelfSubjectAccessReview',
+            status: { allowed: false, reason: 'RBAC denied' },
+          })
+        ),
+      ],
+    },
+  },
+};

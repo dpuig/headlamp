@@ -57,6 +57,8 @@ export interface RollbackButtonProps {
   buttonStyle?: ButtonStyle;
   /** Optional callback after user confirms the rollback */
   afterConfirm?: () => void;
+  /** When true, stay on the current route instead of navigating after rollback */
+  noRedirect?: boolean;
 }
 
 /**
@@ -72,7 +74,7 @@ export interface RollbackButtonProps {
  */
 export function RollbackButton(props: RollbackButtonProps) {
   const dispatch: AppDispatch = useDispatch();
-  const { item, buttonStyle, afterConfirm } = props;
+  const { item, buttonStyle, afterConfirm, noRedirect } = props;
 
   const [openDialog, setOpenDialog] = useState(false);
   const location = useLocation();
@@ -110,8 +112,12 @@ export function RollbackButton(props: RollbackButtonProps) {
         successMessage: t('Rolled back {{ itemName }} to previous version.', { itemName }),
         errorMessage: t('Failed to rollback {{ itemName }}.', { itemName }),
         cancelUrl: location.pathname,
-        startUrl: rollbackResource.getDetailsLink(),
-        errorUrl: rollbackResource.getDetailsLink(),
+        ...(noRedirect
+          ? {}
+          : {
+              startUrl: rollbackResource.getDetailsLink(),
+              errorUrl: rollbackResource.getDetailsLink(),
+            }),
       })
     );
 

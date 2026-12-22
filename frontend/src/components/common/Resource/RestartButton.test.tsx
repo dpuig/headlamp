@@ -15,10 +15,19 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Deployment from '../../../lib/k8s/deployment';
+import { clusterAction } from '../../../redux/clusterActionSlice';
 import { RestartButton } from './RestartButton';
+
+vi.mock('../../../redux/clusterActionSlice', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../redux/clusterActionSlice')>();
+  return {
+    ...actual,
+    clusterAction: vi.fn((cb: any, opts: any) => ({ type: 'MOCK_CLUSTER_ACTION', cb, opts })),
+  };
+});
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -58,6 +67,12 @@ const { MockKubeObject } = vi.hoisted(() => {
     get cluster() {
       return '';
     }
+
+    getListLink() {
+      return '/deployments';
+    }
+
+    patch = vi.fn(async () => ({}));
   }
 
   return { MockKubeObject };
@@ -158,5 +173,41 @@ describe('RestartButton', () => {
       expect(verbs).toContain('patch');
       expect(verbs).not.toContain('update');
     });
+  });
+
+  it('passes startUrl/errorUrl by default and omits them when noRedirect is true', async () => {
+    const runRestart = async (noRedirect?: boolean) => {
+      vi.mocked(clusterAction).mockClear();
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const deployment = new Deployment({
+        kind: 'Deployment',
+        metadata: { name: 'api', namespace: 'shop' },
+      } as any);
+      deployment.getAuthorization = vi.fn(async () => ({ status: { allowed: true, reason: '' } }));
+
+      const { unmount } = render(
+        <QueryClientProvider client={queryClient}>
+          <RestartButton item={deployment} noRedirect={noRedirect} />
+        </QueryClientProvider>
+      );
+
+      const btn = await screen.findByRole('button', { name: 'Restart' });
+      fireEvent.click(btn);
+      const confirmBtn = await screen.findByTestId('confirm-button');
+      fireEvent.click(confirmBtn);
+
+      expect(clusterAction).toHaveBeenCalledTimes(1);
+      const opts = vi.mocked(clusterAction).mock.calls[0][1];
+      unmount();
+      return opts;
+    };
+
+    const defaultOpts = await runRestart(undefined);
+    expect(defaultOpts?.startUrl).toBe('/deployments');
+    expect(defaultOpts?.errorUrl).toBe('/deployments');
+
+    const noRedirectOpts = await runRestart(true);
+    expect(noRedirectOpts?.startUrl).toBeUndefined();
+    expect(noRedirectOpts?.errorUrl).toBeUndefined();
   });
 });

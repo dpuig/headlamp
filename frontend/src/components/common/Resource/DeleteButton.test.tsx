@@ -105,6 +105,7 @@ vi.mock('./AuthVisible', () => ({
 }));
 
 import Pod from '../../../lib/k8s/pod';
+import * as clusterActionSlice from '../../../redux/clusterActionSlice';
 import { TestContext } from '../../../test';
 import DeleteButton from './DeleteButton';
 
@@ -311,5 +312,35 @@ describe('DeleteButton', () => {
       '../../../lib/k8s/namespace'
     );
     expect(MockNamespace.PROTECTED_NAMESPACES).toEqual(RealNamespace.PROTECTED_NAMESPACES);
+  });
+
+  it('passes startUrl/errorUrl by default and omits them when noRedirect is true', async () => {
+    const spy = vi.spyOn(clusterActionSlice, 'clusterAction');
+    try {
+      const runDelete = async (noRedirect?: boolean) => {
+        spy.mockClear();
+        const { unmount } = render(
+          <TestContext>
+            <DeleteButton item={makeNamespace({ name: 'my-app' })} noRedirect={noRedirect} />
+          </TestContext>
+        );
+        const dialog = await openDialog();
+        fireEvent.click(within(dialog).getByTestId('confirm-button'));
+        expect(spy).toHaveBeenCalledTimes(1);
+        const opts = spy.mock.calls[0][1];
+        unmount();
+        return opts;
+      };
+
+      const defaultOpts = await runDelete(undefined);
+      expect(defaultOpts?.startUrl).toBe('/namespaces');
+      expect(defaultOpts?.errorUrl).toBe('/namespaces');
+
+      const noRedirectOpts = await runDelete(true);
+      expect(noRedirectOpts?.startUrl).toBeUndefined();
+      expect(noRedirectOpts?.errorUrl).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

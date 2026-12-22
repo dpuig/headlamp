@@ -1,0 +1,897 @@
+<body>
+  <div>
+    <div
+      class="MuiBox-root css-1r97f1m"
+    >
+      <section
+        aria-label="web"
+        class="MuiBox-root css-1gz1esh"
+        data-testid="workload-inspector"
+        role="region"
+      >
+        <div
+          class="MuiBox-root css-x8tub3"
+        >
+          <div
+            class="MuiBox-root css-1hda0lq"
+          >
+            <div
+              class="MuiBox-root css-dyvbjb"
+            >
+              <span
+                class="MuiTypography-root MuiTypography-body1 css-d0eu3q-MuiTypography-root"
+              >
+                Deployment
+              </span>
+            </div>
+            <div
+              class="MuiBox-root css-u6zh8m"
+            >
+              <a
+                class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-xv13yu-MuiTypography-root-MuiLink-root"
+                href="/c/prod-eu/deployments/shop/web"
+              >
+                Open full page
+                <svg
+                  aria-hidden="true"
+                  fill="none"
+                  height="11"
+                  style="flex-shrink: 0;"
+                  viewBox="0 0 12 12"
+                  width="11"
+                >
+                  <path
+                    d="M4.5 2.5H9.5V7.5M9.5 2.5L2.5 9.5"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.3"
+                  />
+                </svg>
+              </a>
+              <button
+                aria-label="Close"
+                class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-v66g59-MuiButtonBase-root-MuiIconButton-root"
+                tabindex="0"
+                type="button"
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="none"
+                  height="14"
+                  viewBox="0 0 14 14"
+                  width="14"
+                >
+                  <path
+                    d="M3 3L11 11M11 3L3 11"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-width="1.5"
+                  />
+                </svg>
+                <span
+                  class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                />
+              </button>
+            </div>
+          </div>
+          <h2
+            class="MuiBox-root css-11y0myt"
+            tabindex="-1"
+          >
+            web
+          </h2>
+          <div
+            class="MuiBox-root css-b5sdwt"
+          >
+            <span
+              class="MuiBox-root css-0"
+            >
+              4/4
+            </span>
+          </div>
+          <div
+            class="MuiBox-root css-1jojfku"
+          >
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Namespace
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                shop
+              </div>
+            </div>
+            <div
+              class="MuiBox-root css-31l7gp"
+            >
+              <div
+                class="MuiBox-root css-13ly5a9"
+              >
+                Age
+              </div>
+              <div
+                class="MuiBox-root css-1wr21hs"
+              >
+                90d
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          aria-label="Workload inspector sections"
+          class="MuiBox-root css-bhv3z1"
+          role="tablist"
+        >
+          <button
+            aria-controls="workload-inspector-panel-logs"
+            aria-selected="false"
+            class="MuiBox-root css-1nfdzr0"
+            id="workload-inspector-tab-logs"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            Logs
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-yaml"
+            aria-selected="false"
+            class="MuiBox-root css-1nfdzr0"
+            id="workload-inspector-tab-yaml"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            YAML
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-events"
+            aria-selected="false"
+            class="MuiBox-root css-1nfdzr0"
+            id="workload-inspector-tab-events"
+            role="tab"
+            tabindex="-1"
+            type="button"
+          >
+            Events
+          </button>
+          <button
+            aria-controls="workload-inspector-panel-details"
+            aria-selected="true"
+            class="MuiBox-root css-14jzgf"
+            id="workload-inspector-tab-details"
+            role="tab"
+            tabindex="0"
+            type="button"
+          >
+            Details
+          </button>
+        </div>
+        <div
+          aria-labelledby="workload-inspector-tab-details"
+          class="MuiBox-root css-pl7vft"
+          id="workload-inspector-panel-details"
+          role="tabpanel"
+        >
+          <div
+            class="MuiBox-root css-100aovh"
+          >
+            <div
+              class="MuiBox-root css-0"
+            >
+              <div
+                class="MuiBox-root css-1x8tw9a"
+              >
+                <div
+                  class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+                >
+                  <div
+                    class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                  >
+                    <div
+                      class="MuiBox-root css-70qvj9"
+                    >
+                      <h1
+                        class="MuiTypography-root MuiTypography-h1 MuiTypography-noWrap css-yeaech-MuiTypography-root"
+                      >
+                        Deployment: web
+                      </h1>
+                      <div
+                        class="MuiBox-root css-ldp2l3"
+                      >
+                        <button
+                          aria-label="Copy to clipboard"
+                          class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-whz9ym-MuiButtonBase-root-MuiIconButton-root"
+                          data-mui-internal-clone-element="true"
+                          tabindex="0"
+                          type="button"
+                        >
+                          <span
+                            class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                          />
+                        </button>
+                        <div
+                          aria-atomic="true"
+                          aria-live="polite"
+                          class="MuiBox-root css-ty8jgw"
+                          role="status"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-1 css-bsyb48-MuiGrid-root"
+              >
+                <div
+                  class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 css-49904w-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-p0cik4"
+                  >
+                    <div
+                      class="MuiBox-root css-j1fy4m"
+                    >
+                      <div
+                        aria-busy="false"
+                        aria-live="polite"
+                        class="MuiBox-root css-1txv3mw"
+                      >
+                        <div
+                          class="MuiBox-root css-h5fkc8"
+                        >
+                          <dl
+                            class="MuiGrid-root MuiGrid-container css-kxuems-MuiGrid-root"
+                          >
+                            <dt
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-3 MuiGrid-grid-md-2 css-9i4s51-MuiGrid-root"
+                            >
+                              Name
+                            </dt>
+                            <dd
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-9 MuiGrid-grid-md-10 css-1dbzfsd-MuiGrid-root"
+                            >
+                              <span
+                                class="MuiTypography-root MuiTypography-body1 css-e06lsu-MuiTypography-root"
+                              >
+                                web
+                              </span>
+                            </dd>
+                            <dt
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-3 MuiGrid-grid-md-2 css-9i4s51-MuiGrid-root"
+                            >
+                              Namespace
+                            </dt>
+                            <dd
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-9 MuiGrid-grid-md-10 css-1dbzfsd-MuiGrid-root"
+                            >
+                              <a
+                                class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-2ugbm1-MuiTypography-root-MuiLink-root"
+                                href="/c/prod-eu/namespaces/shop"
+                              >
+                                shop
+                              </a>
+                            </dd>
+                            <dt
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-3 MuiGrid-grid-md-2 css-9i4s51-MuiGrid-root"
+                            >
+                              Creation
+                            </dt>
+                            <dd
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-9 MuiGrid-grid-md-10 css-1dbzfsd-MuiGrid-root"
+                            >
+                              <span
+                                class="MuiTypography-root MuiTypography-body1 css-e06lsu-MuiTypography-root"
+                              >
+                                2025-05-20T09:00:00.000Z
+                              </span>
+                            </dd>
+                            <dt
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-3 MuiGrid-grid-md-2 css-9i4s51-MuiGrid-root"
+                            >
+                              Selector
+                            </dt>
+                            <dd
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-9 MuiGrid-grid-md-10 css-1dbzfsd-MuiGrid-root"
+                            >
+                              <div
+                                class="MuiBox-root css-0"
+                              >
+                                <div
+                                  class="MuiBox-root css-yi3mkw"
+                                >
+                                  <p
+                                    class="MuiTypography-root MuiTypography-body1 css-1on669h-MuiTypography-root"
+                                  >
+                                    app: web
+                                  </p>
+                                </div>
+                              </div>
+                            </dd>
+                            <dt
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-3 MuiGrid-grid-md-2 css-9i4s51-MuiGrid-root"
+                            >
+                              Node Selector
+                            </dt>
+                            <dd
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-9 MuiGrid-grid-md-10 css-1dbzfsd-MuiGrid-root"
+                            />
+                            <dt
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-3 MuiGrid-grid-md-2 css-9i4s51-MuiGrid-root"
+                            >
+                              Service Account
+                            </dt>
+                            <dd
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-9 MuiGrid-grid-md-10 css-1dbzfsd-MuiGrid-root"
+                            >
+                              <a
+                                class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-2ugbm1-MuiTypography-root-MuiLink-root"
+                                href="/c/prod-eu/serviceaccounts/shop/default"
+                              >
+                                default
+                              </a>
+                            </dd>
+                            <dt
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-3 MuiGrid-grid-md-2 css-1hrqr1q-MuiGrid-root"
+                            >
+                              Replicas
+                            </dt>
+                            <dd
+                              class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-sm-9 MuiGrid-grid-md-10 css-ui3itl-MuiGrid-root"
+                            >
+                              <div
+                                class="MuiBox-root css-0"
+                              >
+                                <div
+                                  class="MuiBox-root css-gt4gzq"
+                                  direction="column"
+                                >
+                                  <p
+                                    class="MuiTypography-root MuiTypography-body1 css-1on669h-MuiTypography-root"
+                                  >
+                                    Desired: 4
+                                  </p>
+                                  <p
+                                    class="MuiTypography-root MuiTypography-body1 css-1on669h-MuiTypography-root"
+                                  >
+                                    Ready: 4
+                                  </p>
+                                  <p
+                                    class="MuiTypography-root MuiTypography-body1 css-1on669h-MuiTypography-root"
+                                  >
+                                    Up to date: 4
+                                  </p>
+                                  <p
+                                    class="MuiTypography-root MuiTypography-body1 css-1on669h-MuiTypography-root"
+                                  >
+                                    Available: 0
+                                  </p>
+                                  <p
+                                    class="MuiTypography-root MuiTypography-body1 css-1on669h-MuiTypography-root"
+                                  >
+                                    Total: 4
+                                  </p>
+                                </div>
+                              </div>
+                            </dd>
+                          </dl>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 css-49904w-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-p0cik4"
+                  >
+                    <div
+                      class="MuiBox-root css-j1fy4m"
+                    >
+                      <div
+                        class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+                      >
+                        <div
+                          class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                        >
+                          <div
+                            class="MuiBox-root css-70qvj9"
+                          >
+                            <h2
+                              class="MuiTypography-root MuiTypography-h2 MuiTypography-noWrap css-m5vcfd-MuiTypography-root"
+                            >
+                              Diagnostics
+                            </h2>
+                            <div
+                              class="MuiBox-root css-ldp2l3"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="MuiBox-root css-1txv3mw"
+                      >
+                        <div
+                          class="MuiBox-root css-19midj6"
+                        >
+                          <p
+                            class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+                          >
+                            No active diagnostics found for this resource.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 css-49904w-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-p0cik4"
+                  >
+                    <div
+                      class="MuiBox-root css-j1fy4m"
+                    >
+                      <div
+                        class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+                      >
+                        <div
+                          class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                        >
+                          <div
+                            class="MuiBox-root css-70qvj9"
+                          >
+                            <h2
+                              class="MuiTypography-root MuiTypography-h2 MuiTypography-noWrap css-m5vcfd-MuiTypography-root"
+                            >
+                              Conditions
+                            </h2>
+                            <div
+                              class="MuiBox-root css-ldp2l3"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="MuiBox-root css-1txv3mw"
+                      >
+                        <div
+                          aria-atomic="true"
+                          aria-live="polite"
+                          class="MuiBox-root css-ty8jgw"
+                          role="status"
+                        >
+                          No data to be shown.
+                        </div>
+                        <div
+                          class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded css-1guobrs-MuiPaper-root"
+                        >
+                          <div
+                            class="MuiBox-root css-19midj6"
+                          >
+                            <p
+                              class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+                            >
+                              No data to be shown.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 css-49904w-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-p0cik4"
+                  >
+                    <div
+                      class="MuiBox-root css-j1fy4m"
+                    >
+                      <div
+                        class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+                      >
+                        <div
+                          class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                        >
+                          <div
+                            class="MuiBox-root css-70qvj9"
+                          >
+                            <h1
+                              class="MuiTypography-root MuiTypography-h1 MuiTypography-noWrap css-yeaech-MuiTypography-root"
+                            >
+                              Pods
+                            </h1>
+                            <div
+                              class="MuiBox-root css-ldp2l3"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="MuiBox-root css-1txv3mw"
+                      >
+                        <div
+                          class="MuiBox-root css-8atqhb"
+                        >
+                          <div
+                            aria-atomic="true"
+                            aria-live="polite"
+                            class="MuiBox-root css-ty8jgw"
+                            role="status"
+                          >
+                            No data to be shown.
+                          </div>
+                          <div
+                            class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded css-1guobrs-MuiPaper-root"
+                          >
+                            <div
+                              class="MuiBox-root css-19midj6"
+                            >
+                              <p
+                                class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+                              >
+                                No data to be shown.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 css-49904w-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-p0cik4"
+                  >
+                    <div
+                      class="MuiBox-root css-j1fy4m"
+                    >
+                      <div
+                        class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+                      >
+                        <div
+                          class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                        >
+                          <div
+                            class="MuiBox-root css-70qvj9"
+                          >
+                            <h2
+                              class="MuiTypography-root MuiTypography-h2 MuiTypography-noWrap css-m5vcfd-MuiTypography-root"
+                            >
+                              …
+                            </h2>
+                            <div
+                              class="MuiBox-root css-ldp2l3"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="MuiBox-root css-1txv3mw"
+                      >
+                        <div
+                          class="MuiBox-root css-19midj6"
+                        >
+                          <p
+                            class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+                          >
+                            No data to be shown.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 css-49904w-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-p0cik4"
+                  >
+                    <div
+                      class="MuiBox-root css-j1fy4m"
+                    >
+                      <div
+                        class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+                      >
+                        <div
+                          class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                        >
+                          <div
+                            class="MuiBox-root css-70qvj9"
+                          >
+                            <h2
+                              class="MuiTypography-root MuiTypography-h2 MuiTypography-noWrap css-m5vcfd-MuiTypography-root"
+                            >
+                              Revision History
+                            </h2>
+                            <div
+                              class="MuiBox-root css-ldp2l3"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="MuiBox-root css-1txv3mw"
+                      >
+                        <p
+                          class="MuiTypography-root MuiTypography-body2 css-7oje3w-MuiTypography-root"
+                        >
+                          No revision history available.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 css-49904w-MuiGrid-root"
+                >
+                  <div
+                    class="MuiBox-root css-p0cik4"
+                  >
+                    <div
+                      class="MuiBox-root css-j1fy4m"
+                    >
+                      <div
+                        class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-1ts0dnm-MuiGrid-root"
+                      >
+                        <div
+                          class="MuiGrid-root MuiGrid-item css-13i4rnv-MuiGrid-root"
+                        >
+                          <div
+                            class="MuiBox-root css-70qvj9"
+                          >
+                            <h2
+                              class="MuiTypography-root MuiTypography-h2 MuiTypography-noWrap css-m5vcfd-MuiTypography-root"
+                            >
+                              Events
+                            </h2>
+                            <div
+                              class="MuiBox-root css-ldp2l3"
+                            >
+                              <button
+                                aria-label="Events lifetime information"
+                                class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-ai5t7w-MuiButtonBase-root-MuiIconButton-root"
+                                data-mui-internal-clone-element="true"
+                                tabindex="0"
+                                type="button"
+                              >
+                                <span
+                                  class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                                />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="MuiBox-root css-1txv3mw"
+                      >
+                        <div
+                          aria-atomic="true"
+                          aria-live="polite"
+                          class="MuiBox-root css-ty8jgw"
+                          role="status"
+                        >
+                          No data to be shown.
+                        </div>
+                        <div
+                          class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded css-1guobrs-MuiPaper-root"
+                        >
+                          <div
+                            class="MuiBox-root css-19midj6"
+                          >
+                            <p
+                              class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+                            >
+                              No data to be shown.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          class="MuiBox-root css-q49u3q"
+          data-testid="workload-inspector-footer"
+        >
+          <div
+            class="MuiBox-root css-4ods2a"
+          >
+            <button
+              aria-describedby="workload-inspector-reason-restart-dep-web"
+              class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation Mui-disabled MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation css-1clmcq5-MuiButtonBase-root-MuiButton-root"
+              disabled=""
+              tabindex="-1"
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                fill="none"
+                height="11"
+                style="flex-shrink: 0;"
+                viewBox="0 0 12 12"
+                width="11"
+              >
+                <rect
+                  height="5.25"
+                  rx="1"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  width="7.5"
+                  x="2.25"
+                  y="5.5"
+                />
+                <path
+                  d="M4 5.5V4a2 2 0 0 1 4 0v1.5"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-width="1.2"
+                />
+              </svg>
+              Restart
+            </button>
+            <button
+              aria-describedby="workload-inspector-reason-scale-dep-web"
+              class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation Mui-disabled MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation css-1clmcq5-MuiButtonBase-root-MuiButton-root"
+              disabled=""
+              tabindex="-1"
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                fill="none"
+                height="11"
+                style="flex-shrink: 0;"
+                viewBox="0 0 12 12"
+                width="11"
+              >
+                <rect
+                  height="5.25"
+                  rx="1"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  width="7.5"
+                  x="2.25"
+                  y="5.5"
+                />
+                <path
+                  d="M4 5.5V4a2 2 0 0 1 4 0v1.5"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-width="1.2"
+                />
+              </svg>
+              Scale
+            </button>
+            <button
+              aria-describedby="workload-inspector-reason-delete-dep-web"
+              class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation Mui-disabled MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation css-1ctsyv1-MuiButtonBase-root-MuiButton-root"
+              disabled=""
+              tabindex="-1"
+              type="button"
+            >
+              <svg
+                aria-hidden="true"
+                fill="none"
+                height="11"
+                style="flex-shrink: 0;"
+                viewBox="0 0 12 12"
+                width="11"
+              >
+                <rect
+                  height="5.25"
+                  rx="1"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  width="7.5"
+                  x="2.25"
+                  y="5.5"
+                />
+                <path
+                  d="M4 5.5V4a2 2 0 0 1 4 0v1.5"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-width="1.2"
+                />
+              </svg>
+              Delete
+            </button>
+            <button
+              aria-expanded="false"
+              aria-haspopup="menu"
+              class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-disableElevation css-1aqwrnt-MuiButtonBase-root-MuiButton-root"
+              tabindex="0"
+              type="button"
+            >
+              More
+              <svg
+                aria-hidden="true"
+                fill="none"
+                height="10"
+                style="flex-shrink: 0;"
+                viewBox="0 0 10 10"
+                width="10"
+              >
+                <path
+                  d="M2.25 3.75L5 6.5L7.75 3.75"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.3"
+                />
+              </svg>
+              <span
+                class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+              />
+            </button>
+          </div>
+          <div
+            class="MuiBox-root css-yy3w8l"
+          >
+            <div
+              class="MuiBox-root css-19315ji"
+              id="workload-inspector-reason-restart-dep-web"
+            >
+              Restart: Needs patch on deployments in shop
+            </div>
+            <div
+              class="MuiBox-root css-19315ji"
+              id="workload-inspector-reason-scale-dep-web"
+            >
+              Scale: Needs patch on deployments/scale in shop
+            </div>
+            <div
+              class="MuiBox-root css-19315ji"
+              id="workload-inspector-reason-delete-dep-web"
+            >
+              Delete: Needs delete on deployments in shop
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            class="MuiBox-root css-1hyfx7x"
+          >
+            <span>
+              <div />
+            </span>
+            <span />
+            <span />
+            <span>
+              <button
+                aria-label="View YAML"
+                class="MuiButtonBase-root MuiIconButton-root MuiIconButton-edgeEnd MuiIconButton-sizeMedium css-1d2b2o6-MuiButtonBase-root-MuiIconButton-root"
+                data-mui-internal-clone-element="true"
+                tabindex="0"
+                type="button"
+              >
+                <span
+                  class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                />
+              </button>
+            </span>
+            <span />
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
