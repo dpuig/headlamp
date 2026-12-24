@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Deployment from '../../lib/k8s/deployment';
 import store from '../../redux/stores/store';
 import { TestContext } from '../../test';
 import { Activity } from '../activity/Activity';
+import { KubeObjectLinkContext } from '../workload/inspectorLinkContext';
 import Link from './Link';
 
 // The resource shown by the drawer that is currently in front.
@@ -96,5 +99,82 @@ describe('Link details drawer', () => {
     expect(shownResource().customResourceDefinition).toBe(
       'gitrepositories.source.toolkit.fluxcd.io'
     );
+  });
+
+  it('calls KubeObjectLinkContext on plain click instead of openDrawer, and leaves Cmd/middle clicks uncancelled', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const dep = new Deployment(
+      {
+        kind: 'Deployment',
+        metadata: { name: 'api', namespace: 'shop', uid: 'dep-api' },
+        spec: { replicas: 2 },
+        status: { readyReplicas: 2 },
+      } as any,
+      'prod-eu'
+    );
+    const onSelect = vi.fn();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TestContext routerMap={{ cluster: 'prod-eu' }} urlPrefix="/c">
+          <KubeObjectLinkContext.Provider value={{ onSelect }}>
+            <Link kubeObject={dep} />
+          </KubeObjectLinkContext.Provider>
+        </TestContext>
+      </QueryClientProvider>
+    );
+
+    const link = screen.getByRole('link', { name: 'api' });
+
+    // Plain left click -> calls context handler, cancels navigation, does not open Headlamp drawer
+    const plainEvent = createEvent.click(link, { button: 0 });
+    fireEvent(link, plainEvent);
+    expect(plainEvent.defaultPrevented).toBe(true);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith(dep);
+    expect(Object.keys(store.getState().activity.activities)).toHaveLength(0);
+
+    onSelect.mockClear();
+
+    // Cmd+click -> not cancelled, calls neither handler nor openDrawer
+    const cmdEvent = createEvent.click(link, { button: 0, metaKey: true });
+    fireEvent(link, cmdEvent);
+    expect(cmdEvent.defaultPrevented).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(Object.keys(store.getState().activity.activities)).toHaveLength(0);
+
+    // Middle click -> not cancelled, calls neither handler nor openDrawer
+    const middleEvent = createEvent.click(link, { button: 1 });
+    fireEvent(link, middleEvent);
+    expect(middleEvent.defaultPrevented).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(Object.keys(store.getState().activity.activities)).toHaveLength(0);
+  });
+
+  it('keeps existing openDrawer behavior for kubeObject links when no KubeObjectLinkContext is provided', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const dep = new Deployment(
+      {
+        kind: 'Deployment',
+        metadata: { name: 'api', namespace: 'shop', uid: 'dep-api' },
+        spec: { replicas: 2 },
+        status: { readyReplicas: 2 },
+      } as any,
+      'prod-eu'
+    );
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TestContext routerMap={{ cluster: 'prod-eu' }} urlPrefix="/c">
+          <Link kubeObject={dep} />
+        </TestContext>
+      </QueryClientProvider>
+    );
+
+    const link = screen.getByRole('link', { name: 'api' });
+    const plainEvent = createEvent.click(link, { button: 0 });
+    fireEvent(link, plainEvent);
+    expect(plainEvent.defaultPrevented).toBe(true);
+    expect(shownResource().metadata).toEqual({ name: 'api', namespace: 'shop' });
   });
 });

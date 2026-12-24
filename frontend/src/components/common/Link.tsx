@@ -28,6 +28,7 @@ import { useTypedSelector } from '../../redux/hooks';
 import { Activity } from '../activity/Activity';
 import { canRenderDetails } from '../resourceMap/details/supportedKinds';
 import { KubeIcon } from '../resourceMap/kubeIcon/KubeIcon';
+import { getKubeObjectLinkKey, KubeObjectLinkContext } from '../workload/inspectorLinkContext';
 import { LightTooltip } from './Tooltip';
 
 type KubeObjectDetailsProps = {
@@ -93,12 +94,37 @@ function KubeObjectLink(props: {
   const { kubeObject, onClick, ...otherProps } = props;
 
   const client = useQueryClient();
+  const linkContext = React.useContext(KubeObjectLinkContext);
+  const handledByContext = Boolean(
+    linkContext && (!linkContext.canInspect || linkContext.canInspect(kubeObject))
+  );
+  const linkKey = handledByContext ? getKubeObjectLinkKey(kubeObject) : undefined;
+  const registerLink = linkContext?.registerLink;
+
+  useEffect(() => {
+    if (!handledByContext || !registerLink || !linkKey) return;
+    return registerLink(linkKey, kubeObject);
+  }, [handledByContext, kubeObject, linkKey, registerLink]);
+
   const { namespace, name } = kubeObject.metadata;
   const { endpoint } = useEndpoints(kubeObject._class().apiEndpoint.apiInfo, kubeObject.cluster);
 
   return (
     <MuiLink
+      data-inspector-uid={linkKey}
+      aria-current={
+        handledByContext && linkKey && linkContext?.selectedUid === linkKey ? 'true' : undefined
+      }
       onClick={e => {
+        if (handledByContext && linkContext) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+            return;
+          }
+          e.preventDefault();
+          linkContext.onSelect(kubeObject);
+          return;
+        }
+
         const key = kubeObjectQueryKey({
           cluster: kubeObject.cluster,
           endpoint,
@@ -283,7 +309,15 @@ export default function Link(props: React.PropsWithChildren<LinkProps | LinkObje
         }
       : undefined;
 
-  const link = <PureLink {...propsRest} onClick={openDrawer} />;
+  const linkContext = React.useContext(KubeObjectLinkContext);
+  const handledByContext = Boolean(
+    linkContext &&
+      'kubeObject' in props &&
+      props.kubeObject &&
+      (!linkContext.canInspect || linkContext.canInspect(props.kubeObject))
+  );
+
+  const link = <PureLink {...propsRest} onClick={handledByContext ? undefined : openDrawer} />;
 
   if (tooltip) {
     let tooltipText = '';

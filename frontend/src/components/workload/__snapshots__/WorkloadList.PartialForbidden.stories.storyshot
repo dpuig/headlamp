@@ -7,7 +7,7 @@
         class="MuiBox-root css-1954ubg"
       >
         <div
-          class="MuiBox-root css-1y00ttr"
+          class="MuiBox-root css-1tdqxhr"
           tabindex="-1"
         >
           <div
@@ -784,8 +784,9 @@
                         <a
                           aria-label="crasher"
                           class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-3szywj-MuiTypography-root-MuiLink-root"
+                          data-inspector-uid="/uid/dep-crasher"
                           data-mui-internal-clone-element="true"
-                          data-workload-uid="dep-crasher"
+                          data-workload-uid="/uid/dep-crasher"
                           href="/"
                         >
                           crasher
@@ -905,8 +906,9 @@
                         <a
                           aria-label="migrate-db"
                           class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-3szywj-MuiTypography-root-MuiLink-root"
+                          data-inspector-uid="/uid/job-mig"
                           data-mui-internal-clone-element="true"
-                          data-workload-uid="job-mig"
+                          data-workload-uid="/uid/job-mig"
                           href="/"
                         >
                           migrate-db
@@ -1026,8 +1028,9 @@
                         <a
                           aria-label="web"
                           class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-3szywj-MuiTypography-root-MuiLink-root"
+                          data-inspector-uid="/uid/dep-web"
                           data-mui-internal-clone-element="true"
-                          data-workload-uid="dep-web"
+                          data-workload-uid="/uid/dep-web"
                           href="/"
                         >
                           web
@@ -1129,8 +1132,9 @@
                         <a
                           aria-label="nightly-export"
                           class="MuiTypography-root MuiTypography-inherit MuiLink-root MuiLink-underlineHover css-3szywj-MuiTypography-root-MuiLink-root"
+                          data-inspector-uid="/uid/cj-exp"
                           data-mui-internal-clone-element="true"
-                          data-workload-uid="cj-exp"
+                          data-workload-uid="/uid/cj-exp"
                           href="/"
                         >
                           nightly-export
