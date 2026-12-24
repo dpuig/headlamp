@@ -16,20 +16,9 @@
 
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import { alpha, useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import { visuallyHidden } from '@mui/utils';
-import {
-  createContext,
-  type KeyboardEvent,
-  type MouseEvent,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelectedClusters } from '../../lib/k8s';
 import type { ApiError } from '../../lib/k8s/api/v2/ApiError';
@@ -41,18 +30,16 @@ import {
   getWorkloadHealth,
   type WorkloadHealth,
 } from '../../lib/k8s/workloadHealth';
-import { useShortcut } from '../../lib/useShortcut';
 import { useFilterFunc } from '../../lib/util';
-import { useTypedSelector } from '../../redux/hooks';
 import { ClusterGroupErrorMessage } from '../cluster/ClusterGroupErrorMessage';
 import Link from '../common/Link';
 import ResourceListView from '../common/Resource/ResourceListView';
 import SectionFilterHeader from '../common/SectionFilterHeader';
 import { type TabStatusMap, useSetTabStatus } from '../SectionsLayout/TabStatus';
-import WorkloadInspector, { formatStatusParts, HealthMark } from './WorkloadInspector';
+import { getWorkloadKey, InspectorFrame } from './InspectorFrame';
+import { formatStatusParts, HealthMark } from './WorkloadInspector';
 
 const HEALTH_REFRESH_MS = 60 * 1000;
-const INSPECTOR_WIDTH_PX = 448;
 
 const ChosenUidContext = createContext<string | undefined>(undefined);
 
@@ -106,13 +93,6 @@ interface SelectedSnapshot {
   health: WorkloadHealth;
   pods?: Pod[];
   podsWereRead: boolean;
-}
-
-function getWorkloadKey(item: Workload): string {
-  return (
-    item.metadata.uid ??
-    `${item.cluster ?? ''}::${item.kind}::${item.metadata.namespace ?? ''}::${item.metadata.name}`
-  );
 }
 
 function getClusterErrors(
@@ -238,77 +218,19 @@ function summarizeReason(errors: ApiError[]): string {
   return errors[0]?.message || 'error';
 }
 
-function isEditableElement(el: Element | null): boolean {
-  if (!el) return false;
-  const htmlEl = el as HTMLElement;
-  const tag = htmlEl.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (htmlEl.isContentEditable) return true;
-  if (htmlEl.closest('.monaco-editor')) return true;
-  return false;
-}
-
-function hasBlockingLayerAbove(target: HTMLElement | null): boolean {
-  if (
-    target?.closest(
-      '[role="menu"], [role="dialog"], [role="listbox"], [role="tooltip"], .MuiMenu-root, .MuiPopover-root, .MuiDialog-root, .find-widget'
-    )
-  ) {
-    return true;
-  }
-  if (
-    document.querySelector(
-      '[role="menu"], [role="dialog"], [role="listbox"], .MuiModal-root:not([aria-hidden="true"]), .find-widget.visible'
-    )
-  ) {
-    return true;
-  }
-  return false;
-}
-
 export default function WorkloadList({ sources }: WorkloadListProps) {
   const { t } = useTranslation(['translation', 'glossary']);
   const theme = useTheme();
-  const isDockedWidth = useMediaQuery('(min-width:1280px)');
-  const isSheetWidth = useMediaQuery('(max-width:599.95px)');
   const focusRingColor =
     theme.palette.link?.color ?? theme.palette.link?.main ?? theme.palette.primary.main;
   const selectedClusters = useSelectedClusters();
   const filterFunc = useFilterFunc();
-  const hasOpenActivity = useTypedSelector(state =>
-    Object.values(state.activity?.activities ?? {}).some(activity => !activity.minimized)
-  );
   const [showErrorDetails, setShowErrorDetails] = useState(false);
   const [selected, setSelected] = useState<SelectedSnapshot | null>(null);
-
-  const listPaneRef = useRef<HTMLDivElement | null>(null);
-  const inspectorContainerRef = useRef<HTMLDivElement | null>(null);
-  const inspectorHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const focusedUidRef = useRef<string | null>(null);
-  const prevVisibleUidsRef = useRef<string[]>([]);
-
-  // Measure the room the list pane itself has (not the window) so columns adapt when the inspector opens.
   const [listWidth, setListWidth] = useState<number>(0);
-  useEffect(() => {
-    const el = listPaneRef.current;
-    if (!el) return;
-    const measure = () => {
-      const width = el.clientWidth;
-      setListWidth(prev => (prev === width ? prev : width));
-    };
-    measure();
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(entries => {
-        const entry = entries[0];
-        if (!entry) return;
-        const width = Math.round(entry.contentRect.width);
-        setListWidth(prev => (prev === width ? prev : width));
-      });
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+
+  const handleListWidthChange = useCallback((width: number) => {
+    setListWidth(prev => (prev === width ? prev : width));
   }, []);
 
   // Recompute time-based health at least once a minute so "starting" ends by time alone.
@@ -590,210 +512,13 @@ export default function WorkloadList({ sources }: WorkloadListProps) {
     [activeClusters, computed]
   );
 
-  const focusRowLink = useCallback((uid: string) => {
-    const links = listPaneRef.current?.querySelectorAll<HTMLAnchorElement>(
-      'tbody a[data-workload-uid]'
-    );
-    if (!links) return false;
-    for (const link of links) {
-      if (link.dataset.workloadUid === uid) {
-        link.focus({ preventScroll: true });
-        return true;
-      }
-    }
-    return false;
+  const handleCloseInspector = useCallback(() => {
+    setSelected(null);
   }, []);
 
-  const closeInspector = useCallback(
-    (restoreFocus: boolean) => {
-      const uidToFocus = selected?.uid;
-      setSelected(null);
-      if (restoreFocus && uidToFocus) {
-        window.requestAnimationFrame(() => {
-          focusRowLink(uidToFocus);
-        });
-        // Also restore synchronously when the list pane is not inert (e.g. docked mode and unit tests).
-        if (listPaneRef.current) {
-          (listPaneRef.current as HTMLElement & { inert: boolean }).inert = false;
-        }
-        focusRowLink(uidToFocus);
-      }
-    },
-    [focusRowLink, selected?.uid]
-  );
-
-  // Under 1280 px the inspector covers the list pane; make covered items unfocusable
-  // and move focus into the inspector heading so focus is never stranded on document.body.
-  const isListCovered = Boolean(activeSelection) && !isDockedWidth;
-  useEffect(() => {
-    const el = listPaneRef.current as (HTMLDivElement & { inert?: boolean }) | null;
-    if (el && 'inert' in el) {
-      el.inert = isListCovered;
-    }
-    if (
-      isListCovered &&
-      inspectorContainerRef.current &&
-      !inspectorContainerRef.current.contains(document.activeElement)
-    ) {
-      inspectorHeadingRef.current?.focus({ preventScroll: true });
-    }
-  }, [isListCovered, activeSelection?.uid]);
-
-  // Move focus to the next visible row if the currently focused row disappears from the list.
-  useEffect(() => {
-    const links = Array.from(
-      listPaneRef.current?.querySelectorAll<HTMLAnchorElement>('tbody a[data-workload-uid]') ?? []
-    );
-    const currentUids = links.map(l => l.dataset.workloadUid ?? '');
-    const focusedUid = focusedUidRef.current;
-
-    if (
-      focusedUid &&
-      !currentUids.includes(focusedUid) &&
-      prevVisibleUidsRef.current.includes(focusedUid) &&
-      currentUids.length > 0 &&
-      (!document.activeElement ||
-        document.activeElement === document.body ||
-        !document.body.contains(document.activeElement))
-    ) {
-      const oldIndex = prevVisibleUidsRef.current.indexOf(focusedUid);
-      const nextIndex = Math.min(oldIndex, currentUids.length - 1);
-      const nextLink = links[nextIndex];
-      if (nextLink) {
-        nextLink.focus({ preventScroll: true });
-        focusedUidRef.current = nextLink.dataset.workloadUid ?? null;
-      }
-    }
-
-    prevVisibleUidsRef.current = currentUids;
-  }, [computed.rows]);
-
-  // Global shortcut (default i,f6): jump focus between list and inspector.
-  // Under 1280 px the list is covered and inert, so keep focus in the inspector (Escape closes).
-  const toggleInspectorFocus = useCallback(() => {
-    if (!activeSelection) return;
-    if (isEditableElement(document.activeElement)) return;
-    if (isListCovered) {
-      inspectorHeadingRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    const insideInspector = inspectorContainerRef.current?.contains(document.activeElement);
-    if (insideInspector) {
-      if (!focusRowLink(activeSelection.uid)) {
-        listPaneRef.current?.focus({ preventScroll: true });
-      }
-    } else {
-      inspectorHeadingRef.current?.focus({ preventScroll: true });
-    }
-  }, [activeSelection, focusRowLink, isListCovered]);
-
-  useShortcut('WORKLOAD_INSPECTOR_FOCUS', toggleInspectorFocus, {
-    enabled: Boolean(activeSelection),
-  });
-
-  // Escape closes the inspector only if nothing higher (Activity panel, menu, dialog, tooltip, search) handles it.
-  useEffect(() => {
-    if (!activeSelection) return;
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || hasOpenActivity) return;
-      const target = event.target as HTMLElement | null;
-      if (isEditableElement(target) || hasBlockingLayerAbove(target)) return;
-      event.preventDefault();
-      closeInspector(true);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeSelection, closeInspector, hasOpenActivity]);
-
-  const handleListClickCapture = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-
-      const nameLink = target.closest<HTMLAnchorElement>('a[data-workload-uid]');
-      const isModified = event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
-
-      if (nameLink) {
-        if (isModified) {
-          // Stop Link.tsx's openDrawer handler without cancelling the browser's native new-tab action.
-          event.stopPropagation();
-          return;
-        }
-        if (event.button !== 0) return;
-        const uid = nameLink.dataset.workloadUid;
-        const item = uid ? computed.nonPodByUid.get(uid) : undefined;
-        if (item) {
-          event.preventDefault();
-          event.stopPropagation();
-          selectItem(item);
-        }
-        return;
-      }
-
-      if (isModified || event.button !== 0) return;
-      if (
-        target.closest(
-          'a, button, input, [role="checkbox"], [role="button"], [role="menuitem"], [role="menu"]'
-        )
-      ) {
-        return;
-      }
-      const selectionText = window.getSelection?.()?.toString();
-      if (selectionText && selectionText.length > 0) return;
-
-      const row = target.closest('tbody tr');
-      const rowLink = row?.querySelector<HTMLAnchorElement>('a[data-workload-uid]');
-      const uid = rowLink?.dataset.workloadUid;
-      const item = uid ? computed.nonPodByUid.get(uid) : undefined;
-      if (item) {
-        selectItem(item);
-        if (isDockedWidth) {
-          rowLink?.focus({ preventScroll: true });
-        }
-      }
-    },
-    [computed.nonPodByUid, isDockedWidth, selectItem]
-  );
-
-  const handleListKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      const target = event.target as HTMLElement | null;
-      const nameLink = target?.closest<HTMLAnchorElement>('a[data-workload-uid]');
-      if (!nameLink) return;
-
-      if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
-        const uid = nameLink.dataset.workloadUid;
-        const item = uid ? computed.nonPodByUid.get(uid) : undefined;
-        if (item) {
-          event.preventDefault();
-          event.stopPropagation();
-          selectItem(item);
-        }
-        return;
-      }
-
-      if (!activeSelection) return;
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-
-      const links = Array.from(
-        listPaneRef.current?.querySelectorAll<HTMLAnchorElement>('tbody a[data-workload-uid]') ?? []
-      );
-      const index = links.indexOf(nameLink);
-      if (index === -1) return;
-
-      const nextIndex = event.key === 'ArrowDown' ? index + 1 : index - 1;
-      if (nextIndex < 0 || nextIndex >= links.length) return;
-
-      event.preventDefault();
-      const nextLink = links[nextIndex];
-      nextLink.focus();
-      const uid = nextLink.dataset.workloadUid;
-      const item = uid ? computed.nonPodByUid.get(uid) : undefined;
-      if (item) {
-        selectItem(item);
-      }
-    },
-    [activeSelection, computed.nonPodByUid, selectItem]
+  const getItemByUid = useCallback(
+    (uid: string) => computed.nonPodByUid.get(uid),
+    [computed.nonPodByUid]
   );
 
   // Column visibility derives strictly from the list pane's own available width.
@@ -907,402 +632,291 @@ export default function WorkloadList({ sources }: WorkloadListProps) {
   );
 
   const chosenUid = activeSelection?.uid;
+  const inspectorSelection = useMemo(
+    () => (activeSelection ? { ...activeSelection, multiCluster } : null),
+    [activeSelection, multiCluster]
+  );
 
   return (
     <ChosenUidContext.Provider value={chosenUid}>
-      <Box
-        sx={{
-          display: 'flex',
-          height: '100%',
-          minHeight: 0,
-          position: 'relative',
-          overflow: 'hidden',
-          mr: { xs: -2, sm: -3 },
-          ml: { xs: isSheetWidth && activeSelection ? -2 : 0, sm: 0 },
+      <InspectorFrame
+        selected={inspectorSelection}
+        onSelectItem={selectItem}
+        onClose={handleCloseInspector}
+        getItemByUid={getItemByUid}
+        onListWidthChange={handleListWidthChange}
+        rowsKey={computed.rows}
+        listPaneSx={{
+          pt: 1.5,
+          pb: 3,
+          '& .MuiPaper-root': {
+            boxShadow: 'none',
+            borderRadius: '2px',
+          },
+          '& table': {
+            borderRadius: '2px',
+          },
+          '& thead th': {
+            fontFamily: 'monospace',
+            fontSize: '0.75rem',
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            py: 1,
+            whiteSpace: 'nowrap',
+          },
+          '& tbody tr > td': {
+            height: '40px',
+            boxSizing: 'border-box',
+            py: 0.75,
+            fontSize: '0.8125rem',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            alignItems: 'center',
+          },
+          '& tbody tr > td .MuiTypography-root': {
+            fontSize: 'inherit',
+          },
+          '& tbody tr > td:last-of-type': {
+            textOverflow: 'clip',
+          },
+          '& tbody tr > td:first-of-type': {
+            borderLeft: '3px solid transparent',
+          },
+          '& tbody tr:has([data-health="failed"]) > td:first-of-type': {
+            borderLeftColor: theme.palette.error.main,
+          },
+          '& tbody tr:has([data-health="degraded"]) > td:first-of-type': {
+            borderLeftColor: theme.palette.warning.main,
+          },
         }}
       >
-        {/* List pane */}
-        <Box
-          ref={listPaneRef}
-          tabIndex={-1}
-          onClickCapture={handleListClickCapture}
-          onKeyDown={handleListKeyDown}
-          onFocusCapture={event => {
-            const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
-              'a[data-workload-uid]'
-            );
-            if (link?.dataset.workloadUid) {
-              focusedUidRef.current = link.dataset.workloadUid;
-            }
-          }}
-          sx={{
-            flex: '1 1 0%',
-            minWidth: 0,
-            height: '100%',
-            overflowY: 'auto',
-            overflowX: 'hidden',
-            pr: activeSelection && isDockedWidth ? 1.5 : { xs: 2, sm: 3 },
-            pt: 1.5,
-            pb: 3,
-            '&:focus': { outline: 'none' },
-            '& .MuiPaper-root': {
-              boxShadow: 'none',
-              borderRadius: '2px',
-            },
-            '& table': {
-              borderRadius: '2px',
-            },
-            '& thead th': {
-              fontFamily: 'monospace',
-              fontSize: '0.75rem',
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
+        {computed.readErrors.length > 0 && (
+          <Box
+            role="alert"
+            sx={{
+              mx: { xs: 0, sm: 2 },
+              mb: 1.5,
+              px: 1.5,
               py: 1,
-              whiteSpace: 'nowrap',
-            },
-            '& tbody tr > td': {
-              height: '40px',
-              boxSizing: 'border-box',
-              py: 0.75,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderLeft: `3px solid ${theme.palette.warning.main}`,
+              borderRadius: '2px',
+              backgroundColor: theme.palette.background.paper,
               fontSize: '0.8125rem',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              alignItems: 'center',
-              borderTop: '1px solid transparent',
-              cursor: 'pointer',
-            },
-            '& tbody tr > td .MuiTypography-root': {
-              fontSize: 'inherit',
-            },
-            '& tbody tr > td:last-of-type': {
-              textOverflow: 'clip',
-              borderRight: '2px solid transparent',
-            },
-            '& tbody tr > td:first-of-type': {
-              borderLeft: '3px solid transparent',
-            },
-            '& tbody tr:has([data-health="failed"]) > td:first-of-type': {
-              borderLeftColor: theme.palette.error.main,
-            },
-            '& tbody tr:has([data-health="degraded"]) > td:first-of-type': {
-              borderLeftColor: theme.palette.warning.main,
-            },
-            '& tbody tr:has(a[aria-current="true"]) > td': {
-              borderTopColor: theme.palette.text.secondary,
-              borderBottomColor: theme.palette.text.secondary,
-              backgroundColor: theme.palette.action.hover,
-            },
-            '& tbody tr[data-selected="true"]:has(a[aria-current="true"]) > td': {
-              backgroundColor: alpha(theme.palette.primary.main, 0.2),
-            },
-            '& tbody tr:has(a[aria-current="true"]) > td:last-of-type': {
-              borderRightColor: theme.palette.text.primary,
-            },
-            '& button:focus-visible, & a:focus-visible, & [tabindex]:focus-visible': {
-              outline: `2px solid ${focusRingColor}`,
-              outlineOffset: '-2px',
-            },
-          }}
-        >
-          {computed.readErrors.length > 0 && (
+            }}
+          >
             <Box
-              role="alert"
               sx={{
-                mx: { xs: 0, sm: 2 },
-                mb: 1.5,
-                px: 1.5,
-                py: 1,
-                border: '1px solid',
-                borderColor: 'divider',
-                borderLeft: `3px solid ${theme.palette.warning.main}`,
-                borderRadius: '2px',
-                backgroundColor: theme.palette.background.paper,
-                fontSize: '0.8125rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5,
+                flexWrap: 'wrap',
               }}
             >
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 1.5,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                  <Box
-                    component="span"
-                    aria-hidden="true"
-                    sx={{
-                      color: theme.palette.warning.main,
-                      display: 'inline-flex',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {computed.readErrors.every(err => err.status === 403) ? (
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                        <rect
-                          x="3"
-                          y="7"
-                          width="10"
-                          height="7"
-                          rx="1"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                        />
-                        <path
-                          d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                        />
-                      </svg>
-                    ) : (
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                        <path
-                          d="M8 2L14.5 13.5H1.5L8 2Z"
-                          stroke="currentColor"
-                          strokeWidth="1.4"
-                          strokeLinejoin="round"
-                        />
-                        <path d="M8 6.5V9.5" stroke="currentColor" strokeWidth="1.4" />
-                        <circle cx="8" cy="11.5" r="0.8" fill="currentColor" />
-                      </svg>
-                    )}
-                  </Box>
-                  <Box component="span" sx={{ color: theme.palette.text.primary }}>
-                    {t(
-                      'translation|Could not read {{ kinds }} ({{ reason }}). Table results are incomplete.',
-                      {
-                        kinds: failedKindsSummary,
-                        reason: summarizeReason(computed.readErrors),
-                      }
-                    )}
-                    {computed.podsFailed
-                      ? ` ${t(
-                          'translation|Reasons can be missing because Pods could not be read.'
-                        )}`
-                      : ''}
-                  </Box>
-                </Box>
-                <Button
-                  size="small"
-                  variant="text"
-                  onClick={() => setShowErrorDetails(open => !open)}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                <Box
+                  component="span"
+                  aria-hidden="true"
                   sx={{
-                    fontSize: '0.75rem',
-                    minHeight: '28px',
-                    color: focusRingColor,
-                    textTransform: 'none',
-                    borderRadius: '2px',
+                    color: theme.palette.warning.main,
+                    display: 'inline-flex',
                     flexShrink: 0,
                   }}
                 >
-                  {showErrorDetails ? t('translation|Hide details') : t('translation|Show details')}
-                </Button>
-              </Box>
-              {showErrorDetails && (
-                <Box sx={{ mt: 1 }}>
-                  <ClusterGroupErrorMessage errors={computed.readErrors} />
+                  {computed.readErrors.every(err => err.status === 403) ? (
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                      <rect
+                        x="3"
+                        y="7"
+                        width="10"
+                        height="7"
+                        rx="1"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      />
+                      <path
+                        d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                  ) : (
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                      <path
+                        d="M8 2L14.5 13.5H1.5L8 2Z"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M8 6.5V9.5" stroke="currentColor" strokeWidth="1.4" />
+                      <circle cx="8" cy="11.5" r="0.8" fill="currentColor" />
+                    </svg>
+                  )}
                 </Box>
-              )}
-            </Box>
-          )}
-
-          <ResourceListView
-            id="headlamp-workloads"
-            reflectInURL
-            errors={null}
-            watchErrors={watchErrors}
-            defaultSortingColumn={{ id: 'pods', desc: false }}
-            hideColumns={hideColumns}
-            title={
-              <Box
+                <Box component="span" sx={{ color: theme.palette.text.primary }}>
+                  {t(
+                    'translation|Could not read {{ kinds }} ({{ reason }}). Table results are incomplete.',
+                    {
+                      kinds: failedKindsSummary,
+                      reason: summarizeReason(computed.readErrors),
+                    }
+                  )}
+                  {computed.podsFailed
+                    ? ` ${t('translation|Reasons can be missing because Pods could not be read.')}`
+                    : ''}
+                </Box>
+              </Box>
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => setShowErrorDetails(open => !open)}
                 sx={{
-                  px: { xs: 0, sm: 2 },
-                  pb: 1,
-                  '& > .MuiGrid-container': {
-                    flexWrap: { xs: 'wrap', sm: 'nowrap' },
-                  },
-                  '& > .MuiGrid-container > .MuiGrid-item:first-of-type': {
-                    minWidth: 0,
-                    overflow: 'hidden',
-                  },
-                  '& > .MuiGrid-container > .MuiGrid-item:first-of-type > div': {
-                    minWidth: 0,
-                  },
-                  '& > .MuiGrid-container > .MuiGrid-item:last-of-type': {
-                    flexShrink: 0,
-                  },
-                  ...(isTightList
-                    ? {
-                        '& .MuiAutocomplete-root': {
-                          width: 148,
-                          minWidth: 148,
-                        },
-                      }
-                    : {}),
+                  fontSize: '0.75rem',
+                  minHeight: '28px',
+                  color: focusRingColor,
+                  textTransform: 'none',
+                  borderRadius: '2px',
+                  flexShrink: 0,
                 }}
               >
-                <SectionFilterHeader
-                  noPadding
-                  noNamespaceFilter={false}
-                  title={
-                    <Box component="span" sx={visuallyHidden}>
-                      {t('glossary|Workloads')}
-                    </Box>
-                  }
-                  titleSideActions={[summaryLine]}
-                />
+                {showErrorDetails ? t('translation|Hide details') : t('translation|Show details')}
+              </Button>
+            </Box>
+            {showErrorDetails && (
+              <Box sx={{ mt: 1 }}>
+                <ClusterGroupErrorMessage errors={computed.readErrors} />
               </Box>
-            }
-            columns={[
-              'kind',
-              {
-                id: 'name',
-                label: t('translation|Name'),
-                gridTemplate: isTightList ? 'minmax(84px, 1fr)' : 'minmax(110px, 1.2fr)',
-                getValue: item => item.metadata.name,
-                render: item => <WorkloadNameCell item={item} />,
-              },
-              'namespace',
-              'cluster',
-              {
-                id: 'pods',
-                label: t('translation|Status'),
-                // Give Status room for long Kubernetes reasons (e.g. ProgressDeadlineExceeded) before Name.
-                gridTemplate: 'minmax(256px, auto)',
-                getValue: item => {
-                  const health = computed.healthByItem.get(item) ?? {
-                    category: 'healthy' as const,
-                  };
-                  return formatStatusParts(item, health, t).text;
-                },
-                sort: (a, b) => sortByHealth(a, b, computed.healthByItem),
-                render: item => {
-                  const health = computed.healthByItem.get(item) ?? {
-                    category: 'healthy' as const,
-                  };
-                  const { ratio, label } = formatStatusParts(item, health, t);
-                  const color =
-                    health.category === 'failed'
-                      ? theme.palette.error.main
-                      : health.category === 'degraded'
-                      ? theme.palette.warning.main
-                      : theme.palette.text.secondary;
-                  const fontWeight =
-                    health.category === 'failed' || health.category === 'degraded' ? 600 : 400;
-
-                  return (
-                    <Box
-                      component="span"
-                      data-health={health.category}
-                      sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 0.75,
-                        minWidth: 0,
-                        maxWidth: '100%',
-                        color,
-                        fontWeight,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      <HealthMark category={health.category} />
-                      {ratio && <Box component="span">{ratio}</Box>}
-                      {label && (
-                        <Box
-                          component="span"
-                          title={label}
-                          sx={{
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {label}
-                        </Box>
-                      )}
-                    </Box>
-                  );
-                },
-              },
-              'age',
-            ]}
-            data={computed.rows}
-            headerProps={{ noNamespaceFilter: false }}
-          />
-        </Box>
-
-        {/* Scrim over the list pane only between 600 and 1279 px */}
-        {activeSelection && !isDockedWidth && !isSheetWidth && (
-          <Box
-            data-testid="workload-inspector-scrim"
-            aria-hidden="true"
-            onClick={() => closeInspector(true)}
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 2,
-              backgroundColor: alpha(
-                theme.palette.common.black,
-                theme.palette.mode === 'dark' ? 0.55 : 0.25
-              ),
-            }}
-          />
-        )}
-
-        {/* Inspector panel */}
-        {activeSelection && (
-          <Box
-            ref={inspectorContainerRef}
-            sx={
-              isDockedWidth
-                ? {
-                    width: `${INSPECTOR_WIDTH_PX}px`,
-                    flexShrink: 0,
-                    height: '100%',
-                    borderLeft: '1px solid',
-                    borderColor: 'divider',
-                    overflow: 'hidden',
-                  }
-                : isSheetWidth
-                ? {
-                    position: 'absolute',
-                    inset: 0,
-                    width: '100%',
-                    height: '100%',
-                    zIndex: 3,
-                    overflow: 'hidden',
-                  }
-                : {
-                    position: 'absolute',
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    width: `${INSPECTOR_WIDTH_PX}px`,
-                    maxWidth: '100%',
-                    zIndex: 3,
-                    borderLeft: '1px solid',
-                    borderColor: 'divider',
-                    overflow: 'hidden',
-                  }
-            }
-          >
-            <WorkloadInspector
-              item={activeSelection.item}
-              health={activeSelection.health}
-              pods={activeSelection.pods}
-              podsWereRead={activeSelection.podsWereRead}
-              multiCluster={multiCluster}
-              isDeleted={activeSelection.isDeleted}
-              showBack={isSheetWidth}
-              onClose={() => closeInspector(true)}
-              headingRef={inspectorHeadingRef}
-            />
+            )}
           </Box>
         )}
-      </Box>
+
+        <ResourceListView
+          id="headlamp-workloads"
+          reflectInURL
+          errors={null}
+          watchErrors={watchErrors}
+          defaultSortingColumn={{ id: 'pods', desc: false }}
+          hideColumns={hideColumns}
+          title={
+            <Box
+              sx={{
+                px: { xs: 0, sm: 2 },
+                pb: 1,
+                '& > .MuiGrid-container': {
+                  flexWrap: { xs: 'wrap', sm: 'nowrap' },
+                },
+                '& > .MuiGrid-container > .MuiGrid-item:first-of-type': {
+                  minWidth: 0,
+                  overflow: 'hidden',
+                },
+                '& > .MuiGrid-container > .MuiGrid-item:first-of-type > div': {
+                  minWidth: 0,
+                },
+                '& > .MuiGrid-container > .MuiGrid-item:last-of-type': {
+                  flexShrink: 0,
+                },
+                ...(isTightList
+                  ? {
+                      '& .MuiAutocomplete-root': {
+                        width: 148,
+                        minWidth: 148,
+                      },
+                    }
+                  : {}),
+              }}
+            >
+              <SectionFilterHeader
+                noPadding
+                noNamespaceFilter={false}
+                title={
+                  <Box component="span" sx={visuallyHidden}>
+                    {t('glossary|Workloads')}
+                  </Box>
+                }
+                titleSideActions={[summaryLine]}
+              />
+            </Box>
+          }
+          columns={[
+            'kind',
+            {
+              id: 'name',
+              label: t('translation|Name'),
+              gridTemplate: isTightList ? 'minmax(84px, 1fr)' : 'minmax(110px, 1.2fr)',
+              getValue: item => item.metadata.name,
+              render: item => <WorkloadNameCell item={item} />,
+            },
+            'namespace',
+            'cluster',
+            {
+              id: 'pods',
+              label: t('translation|Status'),
+              // Give Status room for long Kubernetes reasons (e.g. ProgressDeadlineExceeded) before Name.
+              gridTemplate: 'minmax(256px, auto)',
+              getValue: item => {
+                const health = computed.healthByItem.get(item) ?? {
+                  category: 'healthy' as const,
+                };
+                return formatStatusParts(item, health, t).text;
+              },
+              sort: (a, b) => sortByHealth(a, b, computed.healthByItem),
+              render: item => {
+                const health = computed.healthByItem.get(item) ?? {
+                  category: 'healthy' as const,
+                };
+                const { ratio, label } = formatStatusParts(item, health, t);
+                const color =
+                  health.category === 'failed'
+                    ? theme.palette.error.main
+                    : health.category === 'degraded'
+                    ? theme.palette.warning.main
+                    : theme.palette.text.secondary;
+                const fontWeight =
+                  health.category === 'failed' || health.category === 'degraded' ? 600 : 400;
+
+                return (
+                  <Box
+                    component="span"
+                    data-health={health.category}
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 0.75,
+                      minWidth: 0,
+                      maxWidth: '100%',
+                      color,
+                      fontWeight,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    <HealthMark category={health.category} />
+                    {ratio && <Box component="span">{ratio}</Box>}
+                    {label && (
+                      <Box
+                        component="span"
+                        title={label}
+                        sx={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {label}
+                      </Box>
+                    )}
+                  </Box>
+                );
+              },
+            },
+            'age',
+          ]}
+          data={computed.rows}
+          headerProps={{ noNamespaceFilter: false }}
+        />
+      </InspectorFrame>
     </ChosenUidContext.Provider>
   );
 }

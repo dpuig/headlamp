@@ -35,6 +35,19 @@ import { testAuthWithRetry } from '../authchooser/testAuthWithRetry';
 import ErrorBoundary from '../common/ErrorBoundary';
 import ErrorComponent from '../common/ErrorPage';
 import { useSidebarItem } from '../Sidebar';
+import { WorkloadKindInspectorFrame } from '../workload/InspectorFrame';
+import { useCurrentAppTheme } from './themeSlice';
+
+const WORKLOAD_KIND_LIST_ROUTES = new Set([
+  'Deployments',
+  'StatefulSets',
+  'DaemonSets',
+  'ReplicaSets',
+  'Jobs',
+  'CronJobs',
+  'JobSets',
+  'LeaderWorkerSets',
+]);
 
 export default function RouteSwitcher(props: { requiresToken: () => boolean }) {
   // The NotFoundRoute always has to be evaluated in the last place.
@@ -94,6 +107,10 @@ function RouteErrorBoundary(props: { error: Error; route: RouteType }) {
 function RouteComponent({ route }: { route: RouteType }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const isSections = useCurrentAppTheme().layout === 'sections';
+  const useWorkloadInspectorFrame =
+    isSections && !!route.name && WORKLOAD_KIND_LIST_ROUTES.has(route.name);
+
   React.useEffect(() => {
     dispatch(uiSlice.actions.setHideAppBar(route.hideAppBar));
   }, [route.hideAppBar, dispatch]);
@@ -117,7 +134,13 @@ function RouteComponent({ route }: { route: RouteType }) {
           <RouteErrorBoundary error={props.error} route={route} />
         )}
       >
-        <route.component />
+        {useWorkloadInspectorFrame ? (
+          <WorkloadKindInspectorFrame>
+            <route.component />
+          </WorkloadKindInspectorFrame>
+        ) : (
+          <route.component />
+        )}
       </ErrorBoundary>
     </PageTitle>
   );

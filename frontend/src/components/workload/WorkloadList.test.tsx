@@ -1059,5 +1059,180 @@ describe('WorkloadList', () => {
         'true'
       );
     });
+
+    it('keeps selection, current link, tab reset, and deletion separate across clusters sharing the same metadata.uid', () => {
+      const euDep = make(Deployment, 'Deployment', {
+        name: 'api',
+        namespace: 'shop',
+        cluster: 'prod-eu',
+        uid: 'shared-uid',
+        spec: { replicas: 1 },
+        status: { observedGeneration: 1, replicas: 1, updatedReplicas: 1, readyReplicas: 0 },
+      });
+      const euPod = make(Pod, 'Pod', {
+        name: 'api-eu-0',
+        namespace: 'shop',
+        cluster: 'prod-eu',
+        uid: 'pod-eu-0',
+        ownerReferences: ownerRef('Deployment', 'shared-uid'),
+        status: {
+          phase: 'Running',
+          containerStatuses: [
+            { name: 'app', ready: false, state: { waiting: { reason: 'CrashLoopBackOff' } } },
+          ],
+        },
+      });
+      const usDep = make(Deployment, 'Deployment', {
+        name: 'api',
+        namespace: 'shop',
+        cluster: 'prod-us',
+        uid: 'shared-uid',
+        spec: { replicas: 2 },
+        status: { observedGeneration: 1, replicas: 2, updatedReplicas: 2, readyReplicas: 2 },
+      });
+
+      const sources = buildSources(
+        {
+          Deployment: makeList({
+            'prod-eu': { items: [euDep] },
+            'prod-us': { items: [usDep] },
+          }),
+          Pod: makeList({
+            'prod-eu': { items: [euPod] },
+            'prod-us': { items: [] },
+          }),
+        },
+        ['prod-eu', 'prod-us']
+      );
+
+      const { rerenderSources } = renderWithTabs(sources, { clusters: ['prod-eu', 'prod-us'] });
+
+      const links = screen.getAllByRole('link', { name: 'api' });
+      expect(links).toHaveLength(2);
+      const [euLink, usLink] = links;
+
+      // Enter on first link opens prod-eu (failing) with Logs tab and only one aria-current="true"
+      euLink.focus();
+      fireEvent.keyDown(euLink, { key: 'Enter' });
+
+      const currentAfterEu = screen
+        .getAllByRole('link', { name: 'api' })
+        .filter(el => el.getAttribute('aria-current') === 'true');
+      expect(currentAfterEu).toEqual([euLink]);
+
+      const euInspector = screen.getByTestId('workload-inspector');
+      expect(within(euInspector).getByText('prod-eu')).toBeInTheDocument();
+      expect(within(euInspector).queryByText('prod-us')).not.toBeInTheDocument();
+      expect(within(euInspector).getByRole('tab', { name: 'Logs' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+
+      // Switch to YAML tab on prod-eu, then ArrowDown to prod-us (healthy) -> resets to Details tab
+      fireEvent.click(within(euInspector).getByRole('tab', { name: 'YAML' }));
+      expect(within(euInspector).getByRole('tab', { name: 'YAML' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+
+      euLink.focus();
+      fireEvent.keyDown(euLink, { key: 'ArrowDown' });
+
+      const currentAfterUs = screen
+        .getAllByRole('link', { name: 'api' })
+        .filter(el => el.getAttribute('aria-current') === 'true');
+      expect(currentAfterUs).toEqual([usLink]);
+
+      const usInspector = screen.getByTestId('workload-inspector');
+      expect(within(usInspector).getByText('prod-us')).toBeInTheDocument();
+      expect(within(usInspector).queryByText('prod-eu')).not.toBeInTheDocument();
+      expect(within(usInspector).getByRole('tab', { name: 'Details' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+
+      // ArrowUp back to prod-eu -> resets to Logs tab
+      fireEvent.keyDown(usLink, { key: 'ArrowUp' });
+      const backEuInspector = screen.getByTestId('workload-inspector');
+      expect(within(backEuInspector).getByText('prod-eu')).toBeInTheDocument();
+      expect(within(backEuInspector).getByRole('tab', { name: 'Logs' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+
+      // Deleting prod-eu's deployment marks prod-eu deleted even while prod-us still has shared-uid
+      rerenderSources(
+        buildSources(
+          {
+            Deployment: makeList({
+              'prod-eu': { items: [] },
+              'prod-us': { items: [usDep] },
+            }),
+            Pod: makeList({
+              'prod-eu': { items: [] },
+              'prod-us': { items: [] },
+            }),
+          },
+          ['prod-eu', 'prod-us']
+        )
+      );
+      const deletedInspector = screen.getByTestId('workload-inspector');
+      expect(within(deletedInspector).getByText(/Deleted from cluster/i)).toBeInTheDocument();
+      expect(within(deletedInspector).getByText('prod-eu')).toBeInTheDocument();
+    });
+
+    it('opens and switches between two clusters with distinct UIDs on All (control)', () => {
+      const euDep = make(Deployment, 'Deployment', {
+        name: 'api',
+        namespace: 'shop',
+        cluster: 'prod-eu',
+        uid: 'uid-eu',
+        spec: { replicas: 1 },
+        status: { observedGeneration: 1, replicas: 1, updatedReplicas: 1, readyReplicas: 0 },
+      });
+      const usDep = make(Deployment, 'Deployment', {
+        name: 'api',
+        namespace: 'shop',
+        cluster: 'prod-us',
+        uid: 'uid-us',
+        spec: { replicas: 2 },
+        status: { observedGeneration: 1, replicas: 2, updatedReplicas: 2, readyReplicas: 2 },
+      });
+
+      const sources = buildSources(
+        {
+          Deployment: makeList({
+            'prod-eu': { items: [euDep] },
+            'prod-us': { items: [usDep] },
+          }),
+        },
+        ['prod-eu', 'prod-us']
+      );
+
+      renderWithTabs(sources, { clusters: ['prod-eu', 'prod-us'] });
+
+      const [euLink, usLink] = screen.getAllByRole('link', { name: 'api' });
+
+      euLink.focus();
+      fireEvent.keyDown(euLink, { key: 'Enter' });
+      expect(
+        screen
+          .getAllByRole('link', { name: 'api' })
+          .filter(el => el.getAttribute('aria-current') === 'true')
+      ).toEqual([euLink]);
+      expect(
+        within(screen.getByTestId('workload-inspector')).getByText('prod-eu')
+      ).toBeInTheDocument();
+
+      fireEvent.keyDown(euLink, { key: 'ArrowDown' });
+      expect(
+        screen
+          .getAllByRole('link', { name: 'api' })
+          .filter(el => el.getAttribute('aria-current') === 'true')
+      ).toEqual([usLink]);
+      expect(
+        within(screen.getByTestId('workload-inspector')).getByText('prod-us')
+      ).toBeInTheDocument();
+    });
   });
 });
