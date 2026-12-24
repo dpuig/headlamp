@@ -28,11 +28,14 @@ import { useSnackbar } from 'notistack';
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import headlampBrokenImage from '../../../assets/headlamp-broken.svg';
+import keelglassBrokenImage from '../../../assets/keelglass-broken.svg';
 import {
   getErrorPageGraphic,
   getErrorPageTitle,
   getErrorReportButtonLabel,
   getErrorReportGitHubUrl,
+  getProductName,
+  getProductVersion,
   getVersion,
 } from '../../../helpers/getProductInfo';
 
@@ -70,6 +73,12 @@ function handleOpenIssue(
   ) => void
 ) {
   const version = getVersion();
+  const productName = getProductName()?.trim();
+  const productVersion = getProductVersion()?.trim();
+  const productVersionSection =
+    productName && productName !== 'Headlamp' && productVersion
+      ? `## ${productName} Version\n${productVersion}\n\n`
+      : '';
   const showOpenWarning = () =>
     enqueueSnackbar(
       t(
@@ -93,6 +102,7 @@ function handleOpenIssue(
   const issueBody =
     `## Crash Summary\n${error.message || 'An error occurred in the application'}\n\n` +
     `## Error Stack\n\`\`\`\n${truncatedStack}\n\`\`\`\n\n` +
+    productVersionSection +
     `## Headlamp Version\n${version.VERSION || 'Unknown'}\n\n` +
     `## Git Commit\n${version.GIT_VERSION || 'Unknown'}\n\n` +
     `## System Information\n` +
@@ -126,11 +136,13 @@ export default function ErrorComponent(props: ErrorComponentProps) {
   const { enqueueSnackbar } = useSnackbar();
   const errorReportButtonLabel =
     getErrorReportButtonLabel()?.trim() || t('translation|Open Issue on GitHub');
+  const defaultGraphic =
+    getProductName() === 'Keelglass' ? keelglassBrokenImage : headlampBrokenImage;
   const {
     title = getErrorPageTitle('error') || t('Uh-oh! Something went wrong.'),
     message = '',
     withTypography = true,
-    graphic = getErrorPageGraphic('error') || headlampBrokenImage,
+    graphic = getErrorPageGraphic('error') || defaultGraphic,
     error,
   } = props;
   const homeLinkProps = {

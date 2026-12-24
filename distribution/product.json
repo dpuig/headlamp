@@ -1,0 +1,15 @@
+{
+  "name": "keelglass",
+  "productName": "Keelglass",
+  "companyName": "Keelglass",
+  "backendAppName": "Keelglass",
+  "version": "0.1.0",
+  "appId": "io.github.dpuig.keelglass",
+  "protocols": {
+    "name": "keelglass-protocol",
+    "schemes": ["keelglass"]
+  },
+  "errorReporting": {
+    "githubIssueUrl": "https://github.com/dpuig/keelglass/issues/new"
+  }
+}

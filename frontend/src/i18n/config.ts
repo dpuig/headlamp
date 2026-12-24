@@ -17,9 +17,24 @@
 import i18next from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
+import { getProductName } from '../helpers/getProductInfo';
 import sharedConfig from './i18nextSharedConfig.mjs';
 
-const en = {}; // To keep TS happy.
+// Keep the upstream translation keys and plugin compatibility messages intact.
+export function productTranslations(messages: Record<string, string>, product?: string) {
+  if (product !== 'Keelglass') return messages;
+  const branded = { ...messages };
+  for (const [key, value] of Object.entries(messages)) {
+    if (
+      key.includes('Headlamp') &&
+      !key.startsWith('This plugin is not compatible') &&
+      typeof value === 'string'
+    ) {
+      branded[key] = value.replaceAll('Headlamp', product);
+    }
+  }
+  return branded;
+}
 
 export const supportedLanguages: {
   [langCode: string]: {
@@ -165,14 +180,19 @@ i18next
   // @see https://webpack.js.org/guides/code-splitting/
   .use({
     type: 'backend',
-    read<Namespace extends keyof typeof en>(
+    read(
       language: string | any,
-      namespace: Namespace,
-      callback: (errorValue: unknown, translations: null | (typeof en)[Namespace]) => void
+      namespace: string,
+      callback: (errorValue: unknown, translations: null | Record<string, string>) => void
     ) {
       import(`./locales/${language.toLowerCase()}/${namespace}.json?import=default`)
         .then(resources => {
-          callback(null, resources.default);
+          callback(
+            null,
+            namespace === 'translation'
+              ? productTranslations(resources.default, getProductName())
+              : resources.default
+          );
         })
         .catch(error => {
           callback(error, null);

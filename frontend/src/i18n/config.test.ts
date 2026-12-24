@@ -14,7 +14,21 @@
  * limitations under the License.
  */
 
-import i18next from './config';
+import i18next, { productTranslations } from './config';
+
+it('brands onboarding while preserving upstream compatibility and translation keys', () => {
+  const messages = {
+    'Welcome to Headlamp': 'Bienvenido a Headlamp',
+    'This plugin is not compatible with this version of Headlamp': 'Requires Headlamp',
+    About: 'Based on Headlamp',
+  };
+  expect(productTranslations(messages, 'Keelglass')).toEqual({
+    ...messages,
+    'Welcome to Headlamp': 'Bienvenido a Keelglass',
+  });
+  expect(productTranslations(messages, 'Headlamp')).toBe(messages);
+  expect(messages['Welcome to Headlamp']).toBe('Bienvenido a Headlamp');
+});
 
 describe('i18n configuration', () => {
   // "pt" is the region-less preference stored by earlier versions.

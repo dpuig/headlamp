@@ -531,6 +531,13 @@ async function startServer(
     console.error('Failed to get shell environment, using default:', error);
     extendedEnv = process.env;
   }
+  if (productMetadata?.name === 'keelglass') {
+    extendedEnv = {
+      HEADLAMP_CONFIG_DEFAULT_LIGHT_THEME: 'Magnesium Light',
+      HEADLAMP_CONFIG_DEFAULT_DARK_THEME: 'Magnesium Dark',
+      ...extendedEnv,
+    };
+  }
   const managedPolicy = await loadManagedPolicy({
     userDataPath: app.getPath('userData'),
     env: extendedEnv,
@@ -873,12 +880,18 @@ function getDefaultAppMenu(): AppMenu[] {
         {
           label: i18n.t('Documentation'),
           id: 'original-documentation',
-          url: 'https://headlamp.dev/docs/latest/',
+          url:
+            productMetadata?.name === 'keelglass'
+              ? 'https://github.com/dpuig/keelglass#readme'
+              : 'https://headlamp.dev/docs/latest/',
         },
         {
           label: i18n.t('Open an Issue'),
           id: 'original-open-issue',
-          url: 'https://github.com/kubernetes-sigs/headlamp/issues',
+          url:
+            productMetadata?.name === 'keelglass'
+              ? 'https://github.com/dpuig/keelglass/issues'
+              : 'https://github.com/kubernetes-sigs/headlamp/issues',
         },
         {
           label: i18n.t('About'),

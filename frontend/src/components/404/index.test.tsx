@@ -45,4 +45,14 @@ describe('NotFoundComponent', () => {
     expect(screen.getByRole('heading', { name: 'Product page missing' })).toBeVisible();
     expect(container.querySelector('img')).toHaveAttribute('src', '/product/not-found.svg');
   });
+
+  it('uses the Keelglass not-found graphic for Keelglass builds', () => {
+    vi.stubEnv('REACT_APP_HEADLAMP_PRODUCT_NAME', 'Keelglass');
+
+    const { container } = render(<NotFoundComponent />);
+    const src = container.querySelector('img')?.getAttribute('src') ?? '';
+
+    expect(src).not.toContain('headlamp-404.svg');
+    expect(decodeURIComponent(src)).toContain('Keelglass 404');
+  });
 });
