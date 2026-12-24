@@ -187,4 +187,14 @@ const config: Configuration = applyBuildResources(
   manifestFile
 );
 
-export default config;
+export default manifest.product?.name === 'keelglass'
+  ? {
+      ...config,
+      publish: null,
+      extraMetadata: {
+        ...config.extraMetadata,
+        author: 'Keelglass',
+        homepage: 'https://github.com/dpuig/keelglass',
+      },
+    }
+  : config;

@@ -1,6 +1,6 @@
 {
-  "short_name": "Headlamp",
-  "name": "Headlamp Kubernetes Dashboard",
+  "short_name": "Keelglass",
+  "name": "Keelglass Kubernetes Dashboard",
   "icons": [
     {
       "src": "favicon.ico",
@@ -20,6 +20,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#0A0B0D",
+  "background_color": "#F4F4F2"
 }

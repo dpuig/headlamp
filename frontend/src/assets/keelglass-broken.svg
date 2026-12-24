@@ -1,0 +1,7 @@
+<svg width="180" height="128" xmlns="http://www.w3.org/2000/svg" aria-label="Keelglass error" viewBox="0 0 180 128">
+  <rect width="164" height="112" x="8" y="8" fill="#131519" stroke="#2e333e" stroke-width="1.5" rx="6"/>
+  <path fill="#ff5a1f" d="M8 28h3v72H8z"/>
+  <path id="mark" fill="#f4f5f7" d="M62.64 38.08q0-2.88 2.88-2.88h11.52v57.6L64.08 79.84q-1.44-1.44-1.44-3.6ZM82.8 64l26.64-26.64q2.16-2.16 5.04-2.16t2.88 2.88v10.08L101.52 64l15.84 15.84v10.08q0 2.88-2.88 2.88t-5.04-2.16Z"/>
+  <rect width="12" height="36" x="132" y="34" fill="#ff5a1f" rx="1.5"/>
+  <rect width="12" height="12" x="132" y="78" fill="#ff5a1f" rx="1.5"/>
+</svg>

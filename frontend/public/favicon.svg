@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="Keelglass app icon and favicon" viewBox="0 0 100 100">
+  <rect id="fav-container" width="100" height="100" x="0" y="0" fill="#0a0b0d" rx="22"/>
+  <g id="fav-mark" fill="#f4f5f7">
+    <path id="fav-spine" d="M18.7 19.4q0-3.4 3.4-3.4h13.6v68L20.4 68.7q-1.7-1.7-1.7-4.25Z"/>
+    <path id="fav-chevron" d="m42.5 50 31.45-31.45Q76.5 16 79.9 16t3.4 3.4v11.9L64.6 50l18.7 18.7v11.9q0 3.4-3.4 3.4t-5.95-2.55Z"/>
+  </g>
+</svg>

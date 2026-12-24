@@ -16,14 +16,21 @@
 
 import { useTranslation } from 'react-i18next';
 import headlampBrokenImage from '../../assets/headlamp-404.svg';
-import { getErrorPageGraphic, getErrorPageTitle } from '../../helpers/getProductInfo';
+import keelglassNotFoundImage from '../../assets/keelglass-404.svg';
+import {
+  getErrorPageGraphic,
+  getErrorPageTitle,
+  getProductName,
+} from '../../helpers/getProductInfo';
 import ErrorComponent from '../common/ErrorPage';
 
 export default function NotFoundComponent() {
   const { t } = useTranslation();
+  const defaultGraphic =
+    getProductName() === 'Keelglass' ? keelglassNotFoundImage : headlampBrokenImage;
   return (
     <ErrorComponent
-      graphic={(getErrorPageGraphic('notFound') || headlampBrokenImage) as any}
+      graphic={(getErrorPageGraphic('notFound') || defaultGraphic) as any}
       title={getErrorPageTitle('notFound') || t(`Whoops! This page doesn't exist`)}
     />
   );

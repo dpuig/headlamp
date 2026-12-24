@@ -54,6 +54,16 @@ describe('ErrorComponent', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', '/product/error.svg');
   });
 
+  it('uses the Keelglass error graphic for Keelglass builds', () => {
+    vi.stubEnv('REACT_APP_HEADLAMP_PRODUCT_NAME', 'Keelglass');
+
+    const { container } = render(<ErrorComponent />);
+    const src = container.querySelector('img')?.getAttribute('src') ?? '';
+
+    expect(src).not.toContain('headlamp-broken.svg');
+    expect(decodeURIComponent(src)).toContain('Keelglass error');
+  });
+
   it('prefers explicit content over product defaults', () => {
     vi.stubEnv('REACT_APP_HEADLAMP_ERROR_PAGE_TITLE', 'Product error');
     vi.stubEnv('REACT_APP_HEADLAMP_ERROR_PAGE_GRAPHIC', '/product/error.svg');
@@ -213,6 +223,8 @@ describe('ErrorComponent', () => {
   it('uses the product-configured GitHub issue URL and button label', async () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.stubEnv('REACT_APP_HEADLAMP_PRODUCT_NAME', 'Keelglass');
+    vi.stubEnv('REACT_APP_HEADLAMP_PRODUCT_VERSION', '0.1.0');
     vi.stubEnv(
       'REACT_APP_HEADLAMP_ERROR_REPORT_GITHUB_URL',
       'https://github.com/example/product/issues/new?labels=product-bug&template=crash.yml'
@@ -232,6 +244,7 @@ describe('ErrorComponent', () => {
     expect(issueUrl.searchParams.get('labels')).toBe('product-bug');
     expect(issueUrl.searchParams.get('template')).toBe('crash.yml');
     expect(issueUrl.searchParams.get('title')).toBe('Crash Report: Product failed');
+    expect(issueUrl.searchParams.get('body')).toContain('## Keelglass Version\n0.1.0');
     expect(issueUrl.searchParams.get('body')).toContain('Product stack');
     expect(mockEnqueueSnackbar).not.toHaveBeenCalled();
   });

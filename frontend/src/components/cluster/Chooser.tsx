@@ -38,6 +38,7 @@ import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 import { useHistory } from 'react-router-dom';
 import { getClusterAppearanceFromMeta } from '../../helpers/clusterAppearance';
+import { getProductName } from '../../helpers/getProductInfo';
 import { isElectron } from '../../helpers/isElectron';
 import { getRecentClusters, setRecentCluster } from '../../helpers/recentClusters';
 import { formatClusterPathParam } from '../../lib/cluster';
@@ -366,7 +367,7 @@ export function ClusterDialog(props: ClusterDialogProps) {
           }}
         />
         <Box component="span" sx={visuallyHidden}>
-          Headlamp
+          {getProductName() || 'Headlamp'}
         </Box>
       </DialogTitle>
       <DialogContent
